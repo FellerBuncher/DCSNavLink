@@ -1,0 +1,15 @@
+# toolchain and build output
+.tools/
+**/bin/
+**/obj/
+**/build/
+.gradle/
+.idea/
+.vs/
+*.user
+local.properties
+*.keystore
+*.jks
+*.pfx
+.env
+dist/

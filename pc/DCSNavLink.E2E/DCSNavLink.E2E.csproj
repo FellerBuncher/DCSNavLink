@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- End-to-end check: real DCSNavLink.exe + fake DCS (UDP) + real encrypted tablet client. Run: dotnet run -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DCSNavLink.Core\DCSNavLink.Core.csproj" />
+    <Compile Include="..\DCSNavLink.Tests\MizFactory.cs" Link="MizFactory.cs" />
+  </ItemGroup>
+</Project>
