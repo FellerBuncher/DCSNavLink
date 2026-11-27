@@ -146,3 +146,7 @@ The crash report is saved on the tablet: **Settings → Crash report from the la
 - The release APK is signed with the debug key. Use your own keystore if you distribute it.
 
 Credits: key codes and sequences are derived from CoordinateConverter (MIT, Paul Meckel), DCS TheWay (aronCiucu), DCS-BIOS, DCS-DTC, DCSWaypointEditor and Chuck's guides.
+
+## License
+
+[MIT](LICENSE).
