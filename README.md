@@ -9,7 +9,7 @@ Capture coordinates from the DCS **F10 map**, build **waypoints and flight plans
 
 ## Install
 
-Get `DCSNavLink-Setup.exe` and `DCSNavLink.apk` from the repository's **Releases** page, or [build from source](#build-from-source) (they land in `dist\`).
+No GitHub release has been published yet, so [build from source](#build-from-source) first: `DCSNavLink-Setup.exe` and `DCSNavLink.apk` land in `dist\`.
 
 1. **PC:** run **`DCSNavLink-Setup.exe`**. It installs for your Windows account only, so no admin rights are needed. It:
    - installs to `%LOCALAPPDATA%\Programs\DCSNavLink`;
