@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
@@ -34,8 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dcsnavlink.app.ui.AppViewModel
+import com.dcsnavlink.app.ui.CalcScreen
+import com.dcsnavlink.app.ui.CalcWeb
 import com.dcsnavlink.app.ui.CaptureScreen
 import com.dcsnavlink.app.ui.ConnectScreen
 import com.dcsnavlink.app.ui.KneeboardScreen
@@ -69,6 +73,7 @@ private val dests = listOf(
     Dest(Tab.Waypoints, "Waypoints", Icons.Filled.Place),
     Dest(Tab.Plans, "Flight plans", Icons.Filled.List),
     Dest(Tab.Kneeboard, "Kneeboard", Icons.Filled.Info),
+    Dest(Tab.Calc, "Calc", Icons.Filled.Create),
     Dest(Tab.Settings, "Settings", Icons.Filled.Settings),
 )
 
@@ -78,6 +83,8 @@ fun App(vm: AppViewModel) {
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.toast.collect { snack.showSnackbar(it) } }
     val wide = LocalConfiguration.current.screenWidthDp >= 720
+    val context = LocalContext.current
+    val calc = remember { lazy { CalcWeb(context) } } // created on first visit, kept afterwards
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
@@ -105,6 +112,7 @@ fun App(vm: AppViewModel) {
                         Tab.Waypoints -> WaypointsScreen(vm)
                         Tab.Plans -> PlansScreen(vm, wide)
                         Tab.Kneeboard -> KneeboardScreen(vm)
+                        Tab.Calc -> CalcScreen(vm, calc.value)
                         Tab.Settings -> SettingsScreen(vm)
                     }
                 }

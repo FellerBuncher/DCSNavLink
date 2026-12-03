@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class Tab { Connect, Capture, Waypoints, Plans, Kneeboard, Settings }
+enum class Tab { Connect, Capture, Waypoints, Plans, Kneeboard, Calc, Settings }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)

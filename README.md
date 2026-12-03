@@ -38,6 +38,7 @@ No GitHub release has been published yet, so [build from source](#build-from-sou
 | **Flight plans** | A plan is an ordered list of waypoints plus where it goes in the jet:<br>• target aircraft (auto = the one you're flying)<br>• start waypoint number<br>• route / sequence (e.g. F-15E A/B, F-14 WP/FP/IP/ST/HB, Viggen B/BX)<br>• seat for two-seaters<br>The app checks each plan against the aircraft's limits. Reorder points with the arrows.  Every plan has **edit** and **delete** buttons in the list (deleting keeps the waypoints). In the editor, tap a waypoint or its pencil to edit it; the change applies to every plan that uses it. |
 | **Kneeboard** | When you start a flight (or change slot), the PC reads the running mission and sends your kneeboard to the tablet automatically. The tablet opens the Kneeboard tab (you can turn this off) and keeps the last kneeboard offline. Swipe between pages or tap a title. Pinch or double-tap to zoom images. **Night** dims the pages, and the screen stays awake. Pages:<br>• **Briefing:** mission, date/start time, your flight (callsigns, flight frequency), bullseye, weather (QNH, winds, clouds, visibility), task and situation<br>• **Flight route:** your group's mission route with position, course/distance per leg, altitude, speed and ETA<br>• **Radio presets** of your aircraft<br>• **Kneeboard images:** the mission's own (for your type, then general), then your `Saved Games\DCS*\Kneeboard\<aircraft>` and `Kneeboard` folders, in the same order DCS uses. If the aircraft has no images in its own folder, a sibling variant's or short-named folder is used (e.g. `Ka-50` for the Ka-50 III, `FA-18C` for the Hornet)<br>• **Your own flight plans** for that aircraft, with legs |
 | **Enter** | Tap **Enter into aircraft**, or tick several plans and tap **Enter N**. Keep your hands off the cockpit while it types. **STOP** aborts. Each aircraft's "Before entering" notes, shown in the app, tell you what page/mode the jet must be in. |
+| **Calc** | Planning calculators on the tablet, working without the PC too: loadout per DCS station, bingo/joker, landing and trap weight, fuel and tanker onload, carrier wind over deck, descent, crosswind, TAS/Mach, time on target and a converter. Connected, it switches to the aircraft you fly and takes the mission's ground wind and QNH from the kneeboard. Weights, limits and fuel flows are approximate planning numbers; correct them under **Aircraft data**. |
 
 ### Saving and sharing plans (via the PC)
 
@@ -111,7 +112,7 @@ Layout:
 - `pc/DCSNavLink.Setup`: self-contained installer (`tools/test-setup.ps1` checks install, re-install and uninstall)
 - `pc/DCSNavLink.Tests`: 69 tests (incl. a synthetic .miz for the kneeboard and the plan-file store)
 - `pc/DCSNavLink.E2E`: real exe + fake DCS + encrypted client
-- `android/`: Kotlin / Jetpack Compose app
+- `android/`: Kotlin / Jetpack Compose app; the calculator is a bundled web page in `app/src/main/assets/calc/`, with its DCS stations and stores regenerated from [pydcs](https://github.com/pydcs/dcs) by `tools/calc/extract.py <pydcs checkout> "<contents of tools/calc/map.json>"`
 
 ## Troubleshooting
 
@@ -145,7 +146,7 @@ The crash report is saved on the tablet: **Settings → Crash report from the la
 - Kneeboard pages that DCS *generates* in the cockpit (briefing, nav data) are drawn inside the game and are not saved as files, so they can't be copied 1:1. DCSNavLink rebuilds the same information from the mission file instead. Module-specific generated pages (e.g. a module's own DTC/comm card pages) are not reproduced. Wind is shown as "from"; the mission file stores the opposite direction (verify once against the F10 weather).
 - The release APK is signed with the debug key. Use your own keystore if you distribute it.
 
-Credits: key codes and sequences are derived from CoordinateConverter (MIT, Paul Meckel), DCS TheWay (aronCiucu), DCS-BIOS, DCS-DTC, DCSWaypointEditor and Chuck's guides.
+Credits: key codes and sequences are derived from CoordinateConverter (MIT, Paul Meckel), DCS TheWay (aronCiucu), DCS-BIOS, DCS-DTC, DCSWaypointEditor and Chuck's guides. The calculator's stations, stores and weights come from pydcs (MIT).
 
 ## License
 

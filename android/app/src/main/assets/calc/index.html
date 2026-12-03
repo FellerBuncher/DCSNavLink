@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DCS Flight Calc</title>
+<style>
+:root{--bg:#0c1216;--panel:#141d23;--line:#24323b;--ink:#e6eef2;--mute:#8aa0ad;--hud:#7ef0a0;--amber:#ffbf5e;--red:#ff6b6b;--field:#0f171c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Roboto,sans-serif;overflow-x:hidden}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 14px 0;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;width:100%}
+input:focus,select:focus{outline:2px solid var(--hud);outline-offset:0;border-color:transparent}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{background:none;border:0;color:var(--mute);font:600 15px system-ui;padding:0 14px;min-height:46px}
+.seg.mode button{flex:1;font-size:16px}
+.seg button.on{background:var(--hud);color:#06210f}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;background:var(--panel);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:38px;font:600 14px system-ui}
+nav button.on{color:var(--hud);border-color:var(--hud)}
+main{padding:14px 14px calc(40px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+section{display:none}section.on{display:block}
+h2{font-size:20px;margin:4px 0 10px;font-weight:650}
+.res{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.big{font:700 clamp(34px,11vw,52px)/1.05 ui-monospace,"Roboto Mono",monospace;color:var(--hud);letter-spacing:-.02em}
+.big.warn{color:var(--amber)}.big.bad{color:var(--red)}
+.lbl{color:var(--mute);font-size:13px}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-top:12px}
+.kv div b{display:block;font:600 18px/1.25 ui-monospace,"Roboto Mono",monospace}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid label{display:block;font-size:13px;color:var(--mute)}
+.grid label input,.grid label select{margin-top:4px}
+.full{grid-column:1/-1}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.msg{margin-top:10px;font-size:15px}
+.msg.warn{color:var(--amber)}.msg.bad{color:var(--red)}.msg.ok{color:var(--hud)}
+.bar{height:10px;background:var(--field);border-radius:6px;overflow:hidden;margin-top:12px;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--hud)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button,.btn{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:38px;font:14px system-ui}
+.btn{min-height:44px;padding:0 14px;font-weight:600}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:18px}
+summary{font-weight:600;min-height:28px;cursor:pointer}
+.gbar{position:relative;display:flex;height:26px;margin-top:14px;background:var(--field);border:1px solid var(--line);border-radius:6px;overflow:visible}
+.gbar i{display:block;height:100%}.gbar i:first-child{border-radius:5px 0 0 5px}
+.ge{background:#5b7383}.gs{background:var(--amber)}.gf{background:var(--hud)}
+.gbar .glim{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--red);border-radius:2px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}.legend i.glim{background:var(--red);width:3px}
+.legend b{color:var(--ink);font-weight:600;white-space:nowrap}
+.lo{margin-top:10px;border-top:1px solid var(--line)}
+.lo .it{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.lo .nm{font-weight:600}.lo .nm small{color:var(--mute);font-weight:400}
+.lo .wt{font:600 15px ui-monospace,"Roboto Mono",monospace;text-align:right;white-space:nowrap}
+.lo .ct{display:flex;gap:4px}.lo .ct button{width:40px;min-height:40px;border-radius:8px;background:var(--field);color:var(--ink);border:1px solid var(--line);font:600 18px system-ui}
+.lo .ct button.x{color:var(--red)}
+.lo .mb{grid-column:1/-1;height:5px;background:var(--field);border-radius:3px;overflow:hidden}.lo .mb i{display:block;height:100%;background:var(--amber)}
+.lo .empty{color:var(--mute);font-size:14px;padding:10px 0}
+.pyls{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:6px}
+.pyl{background:var(--field);border:1px solid var(--line);border-top:4px solid var(--line);border-radius:8px;min-height:62px;padding:4px;color:var(--ink);font:12px/1.2 system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.pyl span{color:var(--mute);font-size:11px}.pyl b{font-weight:600;font-size:12px;overflow-wrap:anywhere}
+.pyl.empty b{color:var(--mute);font-weight:400}
+.stns{margin-top:10px;display:grid;gap:8px}
+.stn{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px;align-items:center}
+.stn span{font:600 13px system-ui;color:var(--mute)}
+.stn select{font-size:15px;border-left:4px solid var(--line)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.deck{display:block;margin:6px auto 0;width:100%;max-width:220px;height:auto}
+.spec{font-size:13px;color:var(--mute);padding:8px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <select id="ac" aria-label="Aircraft module"></select>
+    <div class="seg" role="group" aria-label="Weight unit"><button id="u-lb">lb</button><button id="u-kg">kg</button></div>
+  </div>
+  <div class="spec" id="spec"></div>
+  <nav id="tabs"></nav>
+</header>
+<main>
+
+<section id="load">
+  <div class="res">
+    <div class="lbl">Take-off weight</div>
+    <div class="big" id="o-tow">–</div>
+    <div class="gbar" id="o-tbar"><i class="ge"></i><i class="gs"></i><i class="gf"></i><b class="glim"></b></div>
+    <div class="legend"><span><i class="ge"></i>Empty <b id="o-te"></b></span><span><i class="gs"></i>Stores <b id="o-ts"></b></span><span><i class="gf"></i>Fuel <b id="o-tf"></b></span><span><i class="glim"></i>Max take-off</span></div>
+    <div class="kv">
+      <div><span class="lbl">Max take-off</span><b id="o-mtow">–</b></div>
+      <div><span class="lbl">Margin</span><b id="o-tmar">–</b></div>
+      <div><span class="lbl">Fuel in drop tanks (approx.)</span><b id="o-xfuel">–</b></div>
+      <div><span class="lbl">Total fuel</span><b id="o-tfuel">–</b></div>
+    </div>
+    <div class="msg" id="o-tmsg"></div>
+  </div>
+  <div class="grid">
+    <label>Internal fuel (<span class="u"></span>)<input id="to-fuel" type="number" inputmode="decimal"></label>
+    <label>Internal fuel (%)<input id="to-fuel-p" type="number" inputmode="decimal" value="100"></label>
+  </div>
+  <h2 style="margin-top:18px">Pylons</h2>
+  <div class="pyls" id="pyls"></div>
+  <div class="stns" id="stns"></div>
+  <h2 style="margin-top:18px">Summary <span class="lbl" id="o-sumtot"></span></h2>
+  <div id="sum" class="lo"></div>
+  <div class="grid" style="margin-top:12px">
+    <label>Custom item<input id="c-name" placeholder="e.g. cargo, passengers"></label>
+    <label>Weight each (<span class="u"></span>)<input id="c-w" type="number" inputmode="decimal"></label>
+    <button class="btn full" id="c-add">Add custom item</button>
+    <label class="full">Other weight: extra ammo, crew (<span class="u"></span>)<input id="l-other" type="number" inputmode="decimal" value="0"></label>
+    <button class="btn full" id="lo-clear">Clear all pylons</button>
+  </div>
+  <p class="note">Stations, stores and weights come from DCS's own data for each module (via pydcs). Weights include racks and launchers; drop tanks include their fuel. Empty weight is approximate – edit it under Aircraft data.</p>
+</section>
+
+<section id="bingo">
+  <div class="res">
+    <div class="lbl">Bingo fuel</div>
+    <div class="big" id="o-bingo">–</div>
+    <div class="kv">
+      <div><span class="lbl">Joker</span><b id="o-joker">–</b></div>
+      <div><span class="lbl">Time home</span><b id="o-btime">–</b></div>
+      <div><span class="lbl">Fuel for the leg</span><b id="o-bleg">–</b></div>
+      <div><span class="lbl">Burn per nm</span><b id="o-bnm">–</b></div>
+    </div>
+    <div class="msg" id="o-bmsg"></div>
+  </div>
+  <div class="grid">
+    <label>Distance home (nm)<input id="b-dist" type="number" inputmode="decimal" value="120"></label>
+    <label>Headwind on way home (kt, − = tail)<input id="b-hw" type="number" inputmode="decimal" value="0"></label>
+    <label>Cruise TAS home (kt)<input id="b-tas" data-ac="tas" type="number" inputmode="decimal"></label>
+    <label>Cruise fuel flow (<span class="u"></span>/h)<input id="b-ff" data-ac="ff" type="number" inputmode="decimal"></label>
+    <label>Arrive with / reserve (<span class="u"></span>)<input id="b-res" data-ac="res" type="number" inputmode="decimal"></label>
+    <label>Safety margin on leg (%)<input id="b-mar" type="number" inputmode="decimal" value="10"></label>
+    <label>Fight fuel above bingo (<span class="u"></span>)<input id="b-fight" data-ac="fight" type="number" inputmode="decimal"></label>
+    <label>Fuel now (<span class="u"></span>, optional)<input id="b-now" type="number" inputmode="decimal"></label>
+    <label>Fuel now (%, optional)<input id="b-now-p" type="number" inputmode="decimal"></label>
+  </div>
+  <p class="note">Tip: read real fuel flow and TAS off your gauges at the cruise altitude you'll fly home at. Climbing home from low level costs extra – raise the margin.</p>
+</section>
+
+<section id="land">
+  <div class="seg mode" style="margin-bottom:12px" id="l-mode" role="group" aria-label="Where are you landing"><button data-m="trap">Carrier</button><button data-m="field">Field</button></div>
+  <div class="res">
+    <div class="lbl" id="o-lmode">Landing weight</div>
+    <div class="big" id="o-gross">–</div>
+    <div class="gbar" id="o-gbar"><i class="ge"></i><i class="gs"></i><i class="gf"></i><b class="glim"></b></div>
+    <div class="legend"><span><i class="ge"></i>Empty <b id="o-ge"></b></span><span><i class="gs"></i>Stores <b id="o-gs"></b></span><span><i class="gf"></i>Fuel <b id="o-gf"></b></span><span><i class="glim"></i>Limit</span></div>
+    <div class="kv">
+      <div><span class="lbl" id="o-limlbl">Limit</span><b id="o-limit">–</b></div>
+      <div><span class="lbl">Margin</span><b id="o-margin">–</b></div>
+      <div><span class="lbl">Max fuel to land</span><b id="o-maxfuel">–</b></div>
+      <div><span class="lbl">Dump / burn time</span><b id="o-dump">–</b></div>
+    </div>
+    <div class="msg" id="o-lmsg"></div>
+  </div>
+  <div class="grid">
+        <label>Fuel now (<span class="u"></span>)<input id="l-fuel" type="number" inputmode="decimal"></label>
+    <label>Fuel now (%)<input id="l-fuel-p" type="number" inputmode="decimal"></label>
+  </div>
+  <h2 style="margin-top:16px">Stores still on board <span class="lbl" id="o-rtot"></span></h2>
+  <div id="rem" class="lo"></div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="rem-reset">Everything back on board</button></div>
+  <p class="note">Loadout comes from the Loadout tab. Tap − for each weapon you fired or dropped. Drop tanks count as empty here – their fuel belongs in "Fuel now".</p>
+  <div class="grid" style="margin-top:6px"><label class="full">Empty weight incl. pilot (<span class="u"></span>)<input id="l-empty" data-ac="empty" type="number" inputmode="decimal"></label></div>
+  <div class="grid" style="margin-top:10px">
+    <label>Holding fuel flow (<span class="u"></span>/h)<input id="l-hold" data-ac="hold" type="number" inputmode="decimal"></label>
+    <label>Dump rate (<span class="u"></span>/min, 0 = none)<input id="l-dr" data-ac="dump" type="number" inputmode="decimal"></label>
+  </div>
+  <p class="note" id="l-note"></p>
+</section>
+
+<section id="fuel">
+  <div class="res">
+    <div class="lbl">Endurance</div>
+    <div class="big" id="o-endur">–</div>
+    <div class="kv">
+      <div><span class="lbl">Range (still air)</span><b id="o-range">–</b></div>
+      <div><span class="lbl">Fuel at destination</span><b id="o-fdest">–</b></div>
+      <div><span class="lbl">Tanker onload</span><b id="o-onload">–</b></div>
+      <div><span class="lbl">Fuel state</span><b id="o-fpct">–</b></div>
+    </div>
+    <div class="msg" id="o-fmsg"></div>
+  </div>
+  <div class="grid">
+    <label>Fuel now (<span class="u"></span>)<input id="f-now" data-ac="fuel" type="number" inputmode="decimal"></label>
+    <label>Fuel now (%)<input id="f-now-p" type="number" inputmode="decimal"></label>
+    <label>Fuel flow (<span class="u"></span>/h)<input id="f-ff" data-ac="ff" type="number" inputmode="decimal"></label>
+    <label>Ground speed (kt)<input id="f-gs" data-ac="tas" type="number" inputmode="decimal"></label>
+    <label>Distance to destination (nm)<input id="f-dist" type="number" inputmode="decimal" value="100"></label>
+    <label>Arrive with at least (<span class="u"></span>)<input id="f-res" data-ac="res" type="number" inputmode="decimal"></label>
+    <label>Fill to after tanking (<span class="u"></span>)<input id="f-fill" data-ac="fuel" type="number" inputmode="decimal"></label>
+    <label>Fill to (%)<input id="f-fill-p" type="number" inputmode="decimal"></label>
+  </div>
+  <p class="note">100 % = full internal fuel (DCS value). Above 100 % means fuel in drop tanks or CFTs.</p>
+</section>
+
+<section id="boat">
+  <div class="res">
+    <div class="lbl">Wind down the landing area</div>
+    <div class="big" id="o-wod">–</div>
+    <div class="kv">
+      <div><span class="lbl">Crosswind</span><b id="o-wx">–</b></div>
+      <div><span class="lbl">Relative wind</span><b id="o-wrel">–</b></div>
+      <div><span class="lbl">Final bearing</span><b id="o-fb">–</b></div>
+      <div><span class="lbl">Suggested BRC / speed</span><b id="o-sug">–</b></div>
+    </div>
+    <svg class="deck" id="deck" viewBox="-100 -100 200 200" aria-label="Deck and relative wind"></svg>
+    <div class="msg" id="o-wmsg"></div>
+  </div>
+  <div class="grid">
+    <label class="full">Ship<select id="w-ship">
+      <option value="9|25">Supercarrier / CVN (angled 9°)</option>
+      <option value="7|25">Kuznetsov (angled ~7°)</option>
+      <option value="0|15">Tarawa / LHA (straight deck)</option>
+      <option value="0|25">Essex / WWII (straight deck)</option>
+    </select></label>
+    <label>True wind from (°)<input id="w-wd" type="number" inputmode="decimal" value="270"></label>
+    <label>Wind speed (kt)<input id="w-ws" type="number" inputmode="decimal" value="8"></label>
+    <label>Ship heading BRC (°)<input id="w-brc" type="number" inputmode="decimal" value="270"></label>
+    <label>Ship speed (kt)<input id="w-ss" type="number" inputmode="decimal" value="20"></label>
+    <label>Target wind over deck (kt)<input id="w-tgt" type="number" inputmode="decimal" value="25"></label>
+    <label>Ship max speed (kt)<input id="w-max" type="number" inputmode="decimal" value="30"></label>
+  </div>
+  <p class="note">Use the mission's wind at sea level. Hornet / Tomcat like 25–30 kt down the angled deck; crosswind over ~7 kt makes the burble and lineup worse. Set ship course and speed in the mission editor.</p>
+</section>
+
+<section id="desc">
+  <div class="res">
+    <div class="lbl">Start descent at</div>
+    <div class="big" id="o-tod">–</div>
+    <div class="kv">
+      <div><span class="lbl">Vertical speed</span><b id="o-vvi">–</b></div>
+      <div><span class="lbl">Time to descend</span><b id="o-dtime">–</b></div>
+      <div><span class="lbl">Height loss per nm</span><b id="o-hpn">–</b></div>
+      <div><span class="lbl">3° glideslope VVI</span><b id="o-gs3">–</b></div>
+    </div>
+  </div>
+  <div class="grid">
+    <label>Altitude now (ft)<input id="d-alt" type="number" inputmode="decimal" value="25000"></label>
+    <label>Target altitude (ft)<input id="d-tgt" type="number" inputmode="decimal" value="1200"></label>
+    <label>Ground speed (kt)<input id="d-gs" type="number" inputmode="decimal" value="350"></label>
+    <label>Descent angle (°)<input id="d-ang" type="number" inputmode="decimal" value="3"></label>
+    <label class="full">Extra distance to slow down (nm)<input id="d-ext" type="number" inputmode="decimal" value="5"></label>
+  </div>
+  <p class="note">Rule of thumb: 3 nm per 1,000 ft, VVI ≈ ground speed × 5.</p>
+</section>
+
+<section id="wind">
+  <div class="res">
+    <div class="lbl">Headwind</div>
+    <div class="big" id="o-hw">–</div>
+    <div class="kv">
+      <div><span class="lbl">Crosswind</span><b id="o-xw">–</b></div>
+      <div><span class="lbl">Gust crosswind</span><b id="o-gx">–</b></div>
+      <div><span class="lbl">Wind correction angle</span><b id="o-wca">–</b></div>
+      <div><span class="lbl">Ground speed</span><b id="o-wgs">–</b></div>
+    </div>
+  </div>
+  <div class="grid">
+    <label>Runway / course (°)<input id="r-rwy" type="number" inputmode="decimal" value="270"></label>
+    <label>Wind from (°)<input id="r-wd" type="number" inputmode="decimal" value="300"></label>
+    <label>Wind speed (kt)<input id="r-ws" type="number" inputmode="decimal" value="15"></label>
+    <label>Gusts (kt)<input id="r-gu" type="number" inputmode="decimal" value="0"></label>
+    <label class="full">TAS for correction angle (kt)<input id="r-tas" type="number" inputmode="decimal" value="140"></label>
+  </div>
+  <p class="note">Enter runway "27" as 270. Use the same reference (true or magnetic) for runway and wind.</p>
+</section>
+
+<section id="speed">
+  <div class="res">
+    <div class="lbl">True airspeed</div>
+    <div class="big" id="o-tas">–</div>
+    <div class="kv">
+      <div><span class="lbl">Mach</span><b id="o-mach">–</b></div>
+      <div><span class="lbl">TAS km/h</span><b id="o-taskm">–</b></div>
+      <div><span class="lbl">Outside air temp</span><b id="o-oat">–</b></div>
+      <div><span class="lbl">IAS km/h</span><b id="o-iaskm">–</b></div>
+    </div>
+  </div>
+  <div class="grid">
+    <label>Indicated airspeed (kt)<input id="s-ias" type="number" inputmode="decimal" value="300"></label>
+    <label>Pressure altitude (ft)<input id="s-alt" type="number" inputmode="decimal" value="20000"></label>
+    <label class="full">Temperature vs. standard (ISA ± °C)<input id="s-dev" type="number" inputmode="decimal" value="0"></label>
+  </div>
+  <p class="note">Russian modules show km/h: 1 kt = 1.852 km/h.</p>
+</section>
+
+<section id="tot">
+  <div class="res">
+    <div class="lbl">Required ground speed</div>
+    <div class="big" id="o-reqgs">–</div>
+    <div class="kv">
+      <div><span class="lbl">Time to go</span><b id="o-ttg">–</b></div>
+      <div><span class="lbl">ETA at current GS</span><b id="o-eta">–</b></div>
+      <div><span class="lbl">Early / late</span><b id="o-el">–</b></div>
+      <div><span class="lbl">Required km/h</span><b id="o-reqkm">–</b></div>
+    </div>
+  </div>
+  <div class="grid">
+    <label>Time now (hh:mm:ss)<input id="t-now" value="10:00:00"></label>
+    <label>Time on target (hh:mm:ss)<input id="t-tot" value="10:15:00"></label>
+    <label>Distance to target (nm)<input id="t-dist" type="number" inputmode="decimal" value="80"></label>
+    <label>Current ground speed (kt)<input id="t-gs" type="number" inputmode="decimal" value="360"></label>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="btn" id="t-set">Set "now" to phone clock</button></div>
+</section>
+
+<section id="conv">
+  <h2>Converter</h2>
+  <div class="grid" id="convgrid"></div>
+  <h2 style="margin-top:20px">QNH → QFE</h2>
+  <div class="res">
+    <div class="lbl">QFE (field pressure)</div>
+    <div class="big" id="o-qfe">–</div>
+    <div class="kv"><div><span class="lbl">mmHg</span><b id="o-qfemm">–</b></div><div><span class="lbl">inHg</span><b id="o-qfein">–</b></div></div>
+  </div>
+  <div class="grid">
+    <label>QNH (hPa)<input id="q-qnh" type="number" inputmode="decimal" value="1013"></label>
+    <label>Field elevation (ft)<input id="q-elev" type="number" inputmode="decimal" value="1500"></label>
+  </div>
+  <p class="note">Soviet-era modules (MiGs, Su, Mi, Ka) are usually flown on QFE: altimeter reads 0 on the runway.</p>
+</section>
+
+<details id="acdata">
+  <summary>Aircraft data (edit to match your jet)</summary>
+  <div class="grid" style="margin-top:10px" id="acfields"></div>
+  <div class="row" style="margin-top:10px"><button class="btn" id="ac-reset">Reset to defaults</button></div>
+  <p class="note">Internal fuel is the exact DCS value. Empty weights, limits not in the notes, and fuel flows are approximate planning numbers. Fuel flows are typical economical-cruise values. Check them against your module's manual and the DCS rearm screen, then save your own – edits are kept on this phone.</p>
+</details>
+</main>
+
+<script src="stores.js"></script>
+<script>
+{
+const KG=0.45359237;
+// id, name, group, native unit, empty, internal fuel, MTOW, max landing (null=none), trap/VL limit (null), deck, cruise TAS kt, cruise FF /h, reserve, dump /min
+const RAW=[
+["fa18c","F/A-18C Hornet","Carrier","lb",24000,10800,51900,39000,34000,"cvn",420,4800,3000,1200],
+["f14bu","F-14B(U) Tomcat","Carrier","lb",43600,16200,74350,60000,54000,"cvn",450,6500,4000,1500],
+["f14b","F-14B Tomcat","Carrier","lb",43600,16200,74350,60000,54000,"cvn",450,6500,4000,1500],
+["f14a","F-14A Tomcat","Carrier","lb",42000,16200,74350,60000,54000,"cvn",440,7200,4000,1500],
+["av8b","AV-8B Harrier N/A","Carrier","lb",14912,7759,31000,25000,19937,"lha",400,3200,1500,0],
+["su33","Su-33 Flanker-D","Carrier","kg",19600,9500,33000,26000,24500,"kuz",460,3800,1200,0],
+["f4u","F4U-1D Corsair","Carrier","lb",8982,1422,13120,null,null,"essex",230,450,150,0],
+["f16c","F-16C Viper","Jets","lb",19500,7160,42300,null,null,null,450,3600,1500,0],
+["f15e","F-15E Strike Eagle (incl. CFT)","Jets","lb",32500,22900,81000,null,null,null,470,7000,3000,1000],
+["f15c","F-15C Eagle","Jets","lb",28000,13455,68000,null,null,null,480,6000,2500,0],
+["f4e","F-4E Phantom II","Jets","lb",30300,12060,61800,null,null,null,480,7500,2500,0],
+["a10c2","A-10C II Warthog","Jets","lb",25000,11000,46000,46000,null,null,300,2400,1500,0],
+["a10c","A-10C Warthog","Jets","lb",25000,11000,46000,46000,null,null,300,2400,1500,0],
+["a10a","A-10A Warthog","Jets","lb",25000,11000,46000,46000,null,null,300,2400,1500,0],
+["f5e","F-5E-3 Tiger II","Jets","lb",9700,4400,24700,null,null,null,420,2600,800,0],
+["f86f","F-86F Sabre","Jets","lb",11125,2830,18150,null,null,null,400,2200,500,0],
+["f100","F-100D Super Sabre","Jets","lb",21000,7728,38048,null,null,null,480,5500,1000,0],
+["c130","C-130J-30 Super Hercules","Jets","lb",89000,43413,164000,null,null,null,320,5000,5000,0],
+["m2000","Mirage 2000C","Jets","kg",7500,3165,17000,null,null,null,450,1700,600,0],
+["mf1","Mirage F1 (CE / EE / BE)","Jets","kg",7400,3350,16200,null,null,null,450,2000,600,0],
+["jf17","JF-17 Thunder","Jets","kg",6590,2330,12470,null,null,null,450,1800,450,0],
+["ajs37","AJS37 Viggen","Jets","kg",11800,4476,20500,null,null,null,450,2800,700,0],
+["mig21","MiG-21bis","Jets","kg",5460,2280,10400,null,null,null,430,2200,500,0],
+["mig19","MiG-19P Farmer","Jets","kg",5200,1800,9100,null,null,null,450,2000,350,0],
+["mig15","MiG-15bis","Jets","kg",3680,1170,6100,null,null,null,400,1000,200,0],
+["mig29ff","MiG-29A Fulcrum (full fidelity)","Jets","kg",11000,3376,18500,null,null,null,450,2400,600,0],
+["mig29","MiG-29A / S / G (Flaming Cliffs)","Jets","kg",11000,3380,18500,null,null,null,450,2400,600,0],
+["su27","Su-27 Flanker","Jets","kg",16400,9400,30450,null,null,null,470,3800,1200,0],
+["j11","J-11A Flanker-L","Jets","kg",16400,9400,30450,null,null,null,470,3800,1200,0],
+["su25","Su-25 Frogfoot","Jets","kg",10900,2835,17600,null,null,null,400,2000,500,0],
+["su25t","Su-25T Frogfoot","Jets","kg",11500,3790,19500,null,null,null,400,2100,500,0],
+["l39","L-39C / ZA Albatros","Trainers","kg",3460,980,4700,null,null,null,300,450,150,0],
+["c101","C-101 Aviojet (CC / EB)","Trainers","kg",3470,1830,5600,null,null,null,330,500,150,0],
+["mb339","MB-339","Trainers","kg",3125,1400,5900,null,null,null,330,450,150,0],
+["hawk","Hawk T.1A","Trainers","kg",3700,1272,7750,null,null,null,350,600,200,0],
+["yak52","Yak-52","Trainers","kg",1000,90,1305,null,null,null,140,45,15,0],
+["ce2","Christen Eagle II","Trainers","lb",1050,156,1578,null,null,null,140,60,30,0],
+["p51","P-51D / TF-51D Mustang","Warbirds","lb",7635,1614,12100,null,null,null,300,400,150,0],
+["p47","P-47D-30 / -40 Thunderbolt","Warbirds","lb",10000,1830,17500,null,null,null,300,600,200,0],
+["spit","Spitfire LF Mk IX","Warbirds","lb",5610,612,7500,null,null,null,260,360,90,0],
+["mosq","Mosquito FB VI","Warbirds","lb",14300,3260,22300,null,null,null,260,700,250,0],
+["bf109","Bf 109 K-4","Warbirds","kg",2800,293,3400,null,null,null,260,280,50,0],
+["fw190a","Fw 190 A-8","Warbirds","kg",3470,470,4750,null,null,null,250,300,60,0],
+["fw190d","Fw 190 D-9","Warbirds","kg",3490,470,4840,null,null,null,270,330,60,0],
+["i16","I-16","Warbirds","kg",1490,190,1940,null,null,null,190,140,30,0],
+["la7","La-7","Warbirds","kg",2605,333,3265,null,null,null,250,250,40,0],
+["ah64","AH-64D Apache","Helicopters","lb",12000,2500,20260,null,null,null,120,1000,400,0],
+["uh1","UH-1H Huey","Helicopters","lb",5800,1360,9500,null,null,null,100,550,200,0],
+["oh58","OH-58D Kiowa Warrior","Helicopters","lb",3700,730,5500,null,null,null,90,350,140,0],
+["ch47","CH-47F Chinook","Helicopters","lb",24600,6900,50000,null,null,null,140,2800,800,0],
+["ka50","Ka-50 / Ka-50 III Black Shark","Helicopters","kg",7700,1450,10800,null,null,null,140,650,200,0],
+["mi8","Mi-8MTV2 Hip","Helicopters","kg",7300,1930,13000,null,null,null,120,700,250,0],
+["mi24","Mi-24P Hind","Helicopters","kg",8600,1700,11500,null,null,null,140,800,250,0],
+["sa342","SA342 Gazelle","Helicopters","kg",1000,330,2000,null,null,null,120,160,50,0]];
+const W=["empty","fuel","mtow","land","trap","ff","res","dump"];
+const AC=RAW.map(r=>{const k=r[3]=="kg"?1/KG:1,c=v=>v==null?null:v*k;
+  return{id:r[0],name:r[1],group:r[2],unit:r[3],empty:c(r[4]),fuel:c(r[5]),mtow:c(r[6]),land:c(r[7]),trap:c(r[8]),deck:r[9],tas:r[10],ff:c(r[11]),res:c(r[12]),dump:c(r[13])}});
+const SD=window.STOREDATA||{};
+for(const a of AC){const d=SD[a.id];if(d&&d.fuelKg)a.fuel=d.fuelKg/KG}
+const NOTES={
+fa18c:"NATOPS: carrier 33,000 lb unrestricted, 34,000 lb with restrictions (max 3.5° glideslope, enough wind over deck). Field (flared) 39,000 lb.",
+f14bu:"NATOPS: carrier landing 54,000 lb, field landing 60,000 lb.",f14b:"NATOPS: carrier landing 54,000 lb, field landing 60,000 lb.",
+f14a:"Carrier 54,000 lb (51,800 lb for early jets without AYC-679/805). Field 60,000 lb.",
+av8b:"Max vertical landing 9,043 kg at sea level, standard day – less on hot days or at altitude; check the VREST page. Field: design max landing 11,340 kg.",
+su33:"DCS Su-33 manual: max landing weight 24,500 kg (used for the carrier), landing weight limit 26,000 kg (used for field).",
+f4u:"No published carrier landing limit found – using max take-off weight.",
+a10c2:"Flight manual: 46,000 lb max for take-off and landing.",a10c:"Flight manual: 46,000 lb max for take-off and landing.",a10a:"46,000 lb max for take-off and landing.",
+f16c:"The F-16 has no separate max landing weight – landing is allowed up to max take-off weight; plan for a longer landing roll.",
+f15e:"No separate max landing weight published – using max take-off weight. Rule of thumb: max 1,000 lb fuel + ordnance per 1,000 ft of runway."};
+const DECK={cvn:"9|25",kuz:"7|25",lha:"0|15",essex:"0|25"};
+const TABS=[["load","Loadout"],["bingo","Bingo"],["land","Landing wt"],["fuel","Fuel"],["boat","Carrier wind"],["desc","Descent"],["wind","X-wind"],["speed","TAS / Mach"],["tot","Time on target"],["conv","Convert"]];
+
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem("dcs."+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("dcs."+k,JSON.stringify(v))}catch(e){}}};
+const num=id=>{const v=parseFloat(String($(id).value).replace(",","."));return isFinite(v)?v:NaN};
+const fmt=(n,d=0)=>isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d}):"–";
+const hm=h=>{if(!isFinite(h)||h<0)return"–";const m=Math.round(h*60);return Math.floor(m/60)+":"+String(m%60).padStart(2,"0")};
+const ms=s=>{if(!isFinite(s))return"–";const neg=s<0;s=Math.abs(Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(neg?"−":"")+(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0")};
+const norm=a=>((a%360)+360)%360, rad=a=>a*Math.PI/180, deg=r=>r*180/Math.PI;
+const hdg=a=>String(Math.round(norm(a))%360).padStart(3,"0")+"°";
+
+let unit="lb", ac=AC[0], over=store.get("over",{});
+const U=()=>unit, toU=lb=>lb==null?null:(unit=="kg"?lb*KG:lb), fromU=v=>unit=="kg"?v/KG:v;
+const w=(lb,d=0)=>isFinite(lb)?fmt(toU(lb),d)+" "+unit:"–";
+function cur(){const o=over[ac.id]||{},a={...ac};for(const k of W)if(o[k]!==undefined)a[k]=o[k];return a}
+
+// build selects / tabs
+const groups=[...new Set(AC.map(a=>a.group))];
+$("ac").innerHTML=groups.map(g=>`<optgroup label="${g}">`+AC.filter(a=>a.group==g).map(a=>`<option value="${a.id}">${a.name}</option>`).join("")+"</optgroup>").join("");
+$("tabs").innerHTML=TABS.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
+
+function showTab(t){if(!$(t))t="bingo";for(const b of $("tabs").children)b.classList.toggle("on",b.dataset.t==t);for(const s of document.querySelectorAll("main>section"))s.classList.toggle("on",s.id==t);store.set("tab",t);const b=[...$("tabs").children].find(b=>b.dataset.t==t);b&&b.scrollIntoView({inline:"center",block:"nearest"})}
+$("tabs").onclick=e=>{const t=e.target.dataset.t;if(t)showTab(t)};
+
+function fillAc(){ // prefill aircraft-dependent fields
+  const a=cur(),r=v=>v==null?"":Math.round(toU(v));
+  const map={tas:a.tas,ff:r(a.ff),res:r(a.res),fight:r(Math.max(a.res,a.fuel*0.15)),empty:r(a.empty),fuel:r(a.fuel),hold:r(a.ff*0.65),dump:r(a.dump)};
+  for(const el of document.querySelectorAll("[data-ac]"))el.value=map[el.dataset.ac];
+  $("l-fuel").value=r(a.fuel*0.35);$("to-fuel").value=r(a.fuel);syncPct();
+  const mb=$("l-mode").children;mb[0].textContent=a.deck=="lha"?"Ship (vertical)":"Carrier";mb[0].hidden=!a.deck;
+  setMode(a.deck?store.get("lmode."+a.id,"trap"):"field");
+  if(a.deck)$("w-ship").value=DECK[a.deck];
+}
+function spec(){const a=cur();$("spec").textContent=`Empty ${w(a.empty)} · Fuel ${w(a.fuel)} · MTOW ${w(a.mtow)}`+(a.deck?` · ${a.deck=="lha"?"VL":"Carrier"} ${w(a.trap??a.mtow)}`:"")+` · Field ${w(a.land??a.mtow)}`}
+function units(){$("u-lb").classList.toggle("on",unit=="lb");$("u-kg").classList.toggle("on",unit=="kg");for(const e of document.querySelectorAll(".u"))e.textContent=unit}
+function acFields(){const a=cur(),L={empty:"Empty incl. pilot",fuel:"Internal fuel",mtow:"Max take-off",land:"Field landing limit",trap:"Carrier / VL limit",ff:"Cruise fuel flow /h",res:"Reserve",dump:"Dump rate /min"};
+  $("acfields").innerHTML=W.map(k=>`<label>${L[k]} (${unit})<input data-k="${k}" type="number" inputmode="decimal" value="${a[k]==null?"":Math.round(toU(a[k]))}" placeholder="none"></label>`).join("")+`<label>Cruise TAS (kt)<input data-k="tas" type="number" inputmode="decimal" value="${a.tas}"></label>`}
+$("acfields").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;const v=parseFloat(e.target.value),o=over[ac.id]=over[ac.id]||{};
+  o[k]=isFinite(v)?(k=="tas"?v:fromU(v)):(["land","trap"].includes(k)?null:undefined);store.set("over",over);fillAc();spec();calc()});
+$("ac-reset").onclick=()=>{delete over[ac.id];store.set("over",over);acFields();fillAc();spec();calc()};
+
+function setAc(id,keep){ac=AC.find(a=>a.id==id)||AC[0];$("ac").value=ac.id;store.set("ac",ac.id);LD=Object.assign({s:{},rem:{},cust:[]},store.get("ld."+ac.id,{}));
+  if(!keep){unit=store.get("unit."+ac.id,ac.unit)}units();spec();acFields();fillAc();$("l-other").value=Math.round(toU(store.get("oth."+ac.id,0)));stnBuild();loDraw();calc()}
+$("ac").onchange=e=>setAc(e.target.value);
+function setUnit(u){if(u==unit)return;// convert weight inputs in place
+  const f=u=="kg"?KG:1/KG;for(const el of document.querySelectorAll("input")){if(el.closest("label")&&el.closest("label").querySelector(".u")||el.dataset.k&&!["tas"].includes(el.dataset.k)){const v=parseFloat(el.value);if(isFinite(v))el.value=Math.round(v*f)}}
+  unit=u;store.set("unit."+ac.id,u);units();spec();stnBuild();loDraw();calc()}
+let lmode="field";
+function setMode(m){lmode=m;for(const b of $("l-mode").children)b.classList.toggle("on",b.dataset.m==m)}
+$("l-mode").onclick=e=>{const m=e.target.dataset.m;if(!m)return;setMode(m);store.set("lmode."+ac.id,m);calc()};
+$("u-lb").onclick=()=>setUnit("lb");$("u-kg").onclick=()=>setUnit("kg");
+
+// ---------- loadout (stations from DCS data) ----------
+let LD={s:{},rem:{},cust:[]};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CAT=[["tank","Fuel tanks","#4fa3ff",/fuel tank|drop ?tank|\bgal(lon)?s?\b|\bPTB|\bfuel\b|litres?\b|liters?\b|\bRPL|\b\d{3,4} ?L\b|\d{3,4} ?lt\b|tip tank/i],
+ ["aa","Air-to-air missiles","#ff6b6b",/AIM-|\bR-\d|\bR-2[0-9]|\bR-3[A-Z]?\b|PL-\d|SD-10|Magic|Super 530|Mistral|Sidewinder|Sparrow|AMRAAM|Phoenix|RB ?24|RB ?74|K-13|Stinger|Igla|Red Top|Firestreak|AA missile|\bAAM\b|FIM-92/i],
+ ["ag","Guided weapons","#c08bff",/AGM|GBU|KAB|Kh-|LS-6|CM-?\d|C-?80\d|C-?70\d|JSOW|JDAM|Maverick|Hellfire|AGR|Vikhr|9M1|BGM|Harpoon|SLAM|HARM|Shrike|Walleye|Paveway|RB ?75|RB ?15|RBS|BK ?90|Ataka|Sturm|AS-?30|Exocet|Armat|ALARM|Brimstone|LD-10|GB-6|AKD|Kormoran|Spike|guided|LGB|\bAGM\b|ATGM|Shturm|Kokon|HOT ?3|SPIKE|Rb-?0?4|Rb-?15|Sea Eagle|anti-ship/i],
+ ["rkt","Rockets","#ffbf5e",/rocket|LAU ?68|LAU-(61|68|10|131|3|32)\b|Hydra|Zuni|\bB-8|\bB8|UB-|S-5|S-8|S-13|S-24|S-25|FFAR|HVAR|SNEB|Matra F|RP-3|M26[01]|APKWS|Mk ?151|ARF|\bRP\b|Tiny Tim|LAU-1[0-9]{2}\b.*(Mk|M1|Hydra)|Telson|LR-25|ORO-57|ARAK/i],
+ ["gun","Gun pods","#d0d7dc",/\bgun\b|cannon|GSh|SUU-23|UPK|GUV|M134|M3M|minigun|FN HMP|\d{2} ?mm|GAU|M61|GIAT|HIPEG|DEFA|Aden|SPPU|machine ?gun|ammo|M3P\d|M60D|M240|Kord|HMG/i],
+ ["pod","Pods & sensors","#7ef0a0",/pod|LITENING|ATFLIR|TGP|LANTIRN|ECM|ALQ|Sniper|TARPS|ACMI|Kopyo|Damocles|Atlis|Barax|Remora|Phimat|SPS-|Sorbtsiya|Pastel|Vinten|camera|recon|AAQ|ASQ|Mercury|Fantasmagoria|U22|KB pod|Shkval|Elta|Kinzhal|Cyclone|L-081|APG-78|MPS-410|ECM/i],
+ ["bomb","Bombs","#ff9b54",/bomb|\bMk-?\s?8\d|\bMk-?\s?7\d|BDU|CBU|FAB|OFAB|RBK|BetAB|KMGU|SAB|BLU|\bSC ?\d|\bSD ?\d|AN-M|M117|\bGP\b|cluster|Durandal|Belouga|BAP|BLG|SAMP|M\/71|Lepus|napalm|ZAB|ODAB|LUU|illum|\bBR ?\d|\bAB ?\d|P-50T|P-100|FAB|\bLYSB|M-?\d{2,3} ?lb|\d{3,4} ?lb|\d{3,4} ?kg|Rockeye|Mk-?20|TYPE-200|incendiary/i],
+ ["oth","Other","#8aa0ad",/./]];
+const catOf=n=>{if(CAT[0][3].test(n))return CAT[0];if(/^Empty\b|\(Empty\)|Empty Launcher|Rack \(Empty\)/i.test(n))return CAT[CAT.length-1];for(const c of CAT)if(c[3].test(n))return c;return CAT[CAT.length-1]};
+const lbOf=kg=>kg/KG;
+function tankFuelKg(n,kg){if(/empty/i.test(n))return 0;let m=n.match(/(\d{2,4})\s*(?:US\s*)?gal/i);if(m)return Math.min(kg*.92,m[1]*3.785*.8);m=n.match(/(\d{3,4})\s*(?:L\b|l\b|litres?|liters?|ltr)/i)||n.match(/PTB-?(\d{3,4})/i);if(m)return Math.min(kg*.92,m[1]*.8);return kg*.85}
+function shortName(n){if(CAT[0][3].test(n)){const c=n.match(/(\d{2,4})\s*(US\s*)?gal/i)||n.match(/(\d{3,4})\s*(L|lt|l)\b/i)||n.match(/PTB-?(\d{3,4})/i);return "Tank"+(c?" "+c[1]+(/gal/i.test(c[0])?" gal":" L"):"")+(/empty/i.test(n)?" (MT)":"")}let m=n.match(/(\d+)\s*x\s*([^,()\-–]+?(?:-\d+\w*)?)\b(?:\s|,|\(|$)/i);if(m)return m[1]+"× "+m[2].trim().split(" ").slice(0,2).join(" ");
+  m=n.match(/\b([A-Z]{1,5}[A-Z\/]*-?\s?\d{1,4}[A-Za-z0-9\-\/]*)/);return(m?m[1]:n.split(" - ")[0]).slice(0,14)}
+const sd=()=>SD[ac.id]||{stores:[],st:[]};
+function ldSave(){store.set("ld."+ac.id,LD);loDraw();calc()}
+function groupsOf(){const d=sd(),cnt={};for(const k in LD.s){const i=LD.s[k];if(d.stores[i])cnt[i]=(cnt[i]||0)+1}
+  const g=Object.keys(cnt).map(i=>{const[n,kg]=d.stores[i],c=catOf(n),tank=c[0]=="tank";return{key:"s"+i,i:+i,n,lb:lbOf(kg),dry:tank?lbOf(kg-tankFuelKg(n,kg)):lbOf(kg),fuel:tank?lbOf(tankFuelKg(n,kg)):0,c:cnt[i],cat:c}});
+  LD.cust.forEach((x,j)=>g.push({key:"c"+j,cj:j,n:x.n,lb:x.lb,dry:x.lb,fuel:0,c:x.c,cat:CAT[CAT.length-1]}));return g}
+const remOf=g=>Math.max(0,Math.min(g.c,LD.rem[g.key]??g.c));
+function stnBuild(){const d=sd();
+  if(!d.st.length){$("pyls").innerHTML="";$("stns").innerHTML=`<div class="lo"><div class="empty">This module has no weapon stations in DCS – use custom items for cargo or extra weight.</div></div>`;return}
+  const opts=CAT.map(c=>{const it=d.stores.map((s,i)=>[s,i]).filter(([s])=>catOf(s[0])==c);return it.length?`<optgroup label="${c[1]}">`+it.map(([s,i])=>`<option value="${i}">${esc(s[0])} · ${fmt(toU(lbOf(s[1])))} ${unit}</option>`).join("")+"</optgroup>":""}).join("");
+  $("stns").innerHTML=d.st.map(([n,allowed])=>{const set=new Set(allowed);
+    const o=CAT.map(c=>{const it=allowed.filter(i=>catOf(d.stores[i][0])==c);return it.length?`<optgroup label="${c[1]}">`+it.map(i=>`<option value="${i}">${esc(d.stores[i][0])} · ${fmt(toU(lbOf(d.stores[i][1])))} ${unit}</option>`).join("")+"</optgroup>":""}).join("");
+    return`<label class="stn"><span>Stn ${n}</span><select id="stn-${n}" data-st="${n}"><option value="">— empty —</option>${o}</select></label>`}).join("")}
+function loDraw(){const d=sd();
+  for(const [n] of d.st){const el=$("stn-"+n);if(!el)continue;const v=LD.s[n];el.value=v!=null&&d.stores[v]?String(v):"";el.style.borderLeftColor=v!=null&&d.stores[v]?catOf(d.stores[v][0])[2]:""}
+  $("pyls").innerHTML=d.st.map(([n])=>{const v=LD.s[n],s=v!=null?d.stores[v]:null;return`<button class="pyl${s?"":" empty"}" data-st="${n}" style="${s?"border-top-color:"+catOf(s[0])[2]:""}" aria-label="Station ${n}"><span>${n}</span><b>${s?esc(shortName(s[0])):"empty"}</b></button>`}).join("");
+  const g=groupsOf(),tot=g.reduce((t,x)=>t+x.lb*x.c,0);
+  $("sum").innerHTML=g.length?g.map(x=>`<div class="it"><div class="nm"><i class="dot" style="background:${x.cat[2]}"></i>${esc(x.n)} <small>× ${x.c} · ${fmt(toU(x.lb))} each</small></div><div class="wt">${fmt(toU(x.lb*x.c))} ${unit}</div><div class="ct">${x.cj!=null?`<button data-a="-" data-k="${x.key}" aria-label="One less">−</button><button data-a="+" data-k="${x.key}" aria-label="One more">+</button>`:""}<button class="x" data-a="x" data-k="${x.key}" aria-label="Remove">✕</button></div><div class="mb"><i style="width:${tot?x.lb*x.c/tot*100:0}%;background:${x.cat[2]}"></i></div></div>`).join(""):`<div class="empty">Nothing loaded – pick stores per station above.</div>`;
+  const n=g.reduce((t,x)=>t+x.c,0);$("o-sumtot").textContent=g.length?`${n} item${n>1?"s":""} · ${fmt(toU(tot))} ${unit}`:"";
+  const rt=g.reduce((t,x)=>t+x.dry*remOf(x),0);
+  $("rem").innerHTML=g.length?g.map(x=>`<div class="it"><div class="nm"><i class="dot" style="background:${x.cat[2]}"></i>${esc(x.n)} <small>${remOf(x)} of ${x.c} on board${x.fuel?" · empty tank":""}</small></div><div class="wt">${fmt(toU(x.dry*remOf(x)))} ${unit}</div><div class="ct"><button data-a="r-" data-k="${x.key}" aria-label="Fired or dropped one">−</button><button data-a="r+" data-k="${x.key}" aria-label="One back">+</button></div></div>`).join(""):`<div class="empty">No stores – set your loadout in the Loadout tab.</div>`;
+  $("o-rtot").textContent=g.length?`${fmt(toU(rt))} ${unit}`:""}
+function remWeight(){return groupsOf().reduce((t,x)=>t+x.dry*remOf(x),0)}
+$("stns").addEventListener("change",e=>{const n=e.target.dataset.st;if(!n)return;const v=e.target.value;if(v==="")delete LD.s[n];else LD.s[n]=+v;ldSave()});
+$("pyls").onclick=e=>{const b=e.target.closest(".pyl");if(!b)return;const el=$("stn-"+b.dataset.st);el.scrollIntoView({block:"center",behavior:"smooth"});el.focus()};
+function grpAct(a,k){const g=groupsOf().find(x=>x.key==k);if(!g)return;
+  if(a=="x"){if(g.cj!=null)LD.cust.splice(g.cj,1);else for(const s in LD.s)if(LD.s[s]==g.i)delete LD.s[s];delete LD.rem[k]}
+  else if(a=="+"&&g.cj!=null)LD.cust[g.cj].c++;else if(a=="-"&&g.cj!=null){if(--LD.cust[g.cj].c<1)LD.cust.splice(g.cj,1)}
+  else if(a=="r-")LD.rem[k]=Math.max(0,remOf(g)-1);else if(a=="r+")LD.rem[k]=Math.min(g.c,remOf(g)+1);ldSave()}
+$("sum").onclick=$("rem").onclick=e=>{const b=e.target.closest("button");if(b)grpAct(b.dataset.a,b.dataset.k)};
+$("rem-reset").onclick=()=>{LD.rem={};ldSave()};
+$("lo-clear").onclick=()=>{LD.s={};LD.rem={};ldSave()};
+$("l-other").addEventListener("input",()=>{const v=parseFloat($("l-other").value);store.set("oth."+ac.id,isFinite(v)?fromU(v):0)});
+$("c-add").onclick=()=>{const n=$("c-name").value.trim()||"Custom",v=parseFloat($("c-w").value);if(!(v>0)){$("c-w").focus();return}LD.cust.push({n,lb:fromU(v),c:1});$("c-name").value="";$("c-w").value="";ldSave()};
+// fuel % companions (100 % = full internal fuel)
+const PCT=[["to-fuel","to-fuel-p"],["l-fuel","l-fuel-p"],["b-now","b-now-p"],["f-now","f-now-p"],["f-fill","f-fill-p"]];
+function syncPct(){const F=toU(cur().fuel);for(const[w,p]of PCT){const v=parseFloat($(w).value);$(p).value=isFinite(v)?Math.round(v/F*100):""}}
+for(const[w,p]of PCT){$(w).addEventListener("input",()=>{const v=parseFloat($(w).value);$(p).value=isFinite(v)?Math.round(v/toU(cur().fuel)*100):""});
+  $(p).addEventListener("input",()=>{const v=parseFloat($(p).value);$(w).value=isFinite(v)?Math.round(toU(cur().fuel)*v/100):""})}
+
+// ---------- calculators (all weights handled in display unit, then shown with unit) ----------
+const out=(id,t,cls)=>{const e=$(id);e.textContent=t;if(cls!==undefined)e.className=e.className.replace(/\b(warn|bad|ok)\b/g,"").trim()+(cls?" "+cls:"")};
+const wu=(v,d=0)=>isFinite(v)?fmt(v,d)+" "+unit:"–";
+
+function cLoad(){const a=cur(),e=toU(a.empty),g=groupsOf(),s=toU(g.reduce((t,x)=>t+x.lb*x.c,0))+(num("l-other")||0),f=num("to-fuel")||0,M=toU(a.mtow),tow=e+s+f,m=M-tow,xf=toU(g.reduce((t,x)=>t+x.fuel*x.c,0));
+  out("o-tow",wu(tow),"big "+(m>=0?"":"bad"));out("o-mtow",wu(M));out("o-tmar",(m>=0?"+":"")+wu(m));out("o-xfuel",xf?wu(xf):"none");out("o-tfuel",wu(f+xf));
+  {const sc=Math.max(M,tow)*1.04,pc=v=>Math.max(0,v)/sc*100+"%",bi=$("o-tbar").children;bi[0].style.width=pc(e);bi[1].style.width=pc(s);bi[2].style.width=pc(f);bi[3].style.left=`calc(${pc(M)} - 1px)`;out("o-te",wu(e));out("o-ts",wu(s));out("o-tf",wu(f))}
+  out("o-tmsg",m>=0?`Within max take-off weight. Landing back with this loadout: check the Landing wt tab.`:`Over max take-off weight by ${wu(-m)} – take less fuel or fewer stores.`,"msg "+(m>=0?"ok":"bad"))}
+
+function cBingo(){const d=num("b-dist"),hw=num("b-hw")||0,tas=num("b-tas"),ff=num("b-ff"),res=num("b-res")||0,mar=num("b-mar")||0,fight=num("b-fight")||0,now=num("b-now");
+  const gs=tas-hw;if(!(gs>0)){out("o-bingo","–");out("o-bmsg","Ground speed home would be zero or negative – check TAS and wind.","msg bad");return}
+  const t=d/gs,leg=ff*t*(1+mar/100),bingo=leg+res;
+  out("o-bingo",wu(Math.ceil(bingo/50)*50),"big");out("o-joker",wu(Math.ceil((bingo+fight)/50)*50));out("o-btime",hm(t));out("o-bleg",wu(leg));out("o-bnm",wu(ff/gs,1));
+  if(isFinite(now)){const x=now-bingo;out("o-bmsg",x>=fight?`${wu(x)} above bingo – ${hm(x/ff)} of cruise to spare.`:x>=0?`Past joker: ${wu(x)} left above bingo.`:`BINGO – you are ${wu(-x)} below. Head home now.`,"msg "+(x>=fight?"ok":x>=0?"warn":"bad"))}else out("o-bmsg","Enter fuel now to see how much you have to spare.","msg")}
+
+function cLand(){const a=cur(),car=lmode=="trap"&&a.deck,lim=car?(a.trap??a.mtow):(a.land??a.mtow),L=toU(lim),e=num("l-empty"),s=toU(remWeight())+(num("l-other")||0),f=num("l-fuel"),hold=num("l-hold"),dr=num("l-dr");
+  const g=e+s+f,m=L-g,maxf=L-e-s;
+  out("o-lmode",car?(a.deck=="lha"?"Vertical landing weight":"Carrier landing weight"):"Field landing weight");
+  out("o-limlbl",car?(a.trap!=null?(a.deck=="lha"?"Vertical landing limit":"Carrier limit"):"Limit (max take-off)"):(a.land!=null?"Field landing limit":"Limit (max take-off)"));
+  $("l-note").textContent=(NOTES[a.id]||(a.land==null?"No separate max landing weight for this aircraft – using max take-off weight.":""));
+  out("o-gross",wu(g),"big "+(m>=0?"":"bad"));out("o-limit",wu(L));out("o-margin",(m>=0?"+":"")+wu(m));out("o-maxfuel",wu(Math.max(0,maxf)));
+  {const sc=Math.max(L,g)*1.04,pc=v=>Math.max(0,v)/sc*100+"%",bi=$("o-gbar").children;bi[0].style.width=pc(e);bi[1].style.width=pc(s);bi[2].style.width=pc(f);bi[3].style.left=`calc(${pc(L)} - 1px)`;
+   out("o-ge",wu(e));out("o-gs",wu(s));out("o-gf",wu(f))}
+  if(maxf<0){out("o-dump","–");out("o-lmsg",`Too heavy even with empty tanks: jettison ${wu(-maxf)} of stores.`,"msg bad");return}
+  if(m>=0){out("o-dump","–");out("o-lmsg",`Light enough. You may land with up to ${wu(maxf)} of fuel.`,"msg ok");return}
+  const ex=-m,bt=ex/hold*60;let tx=dr>0?`${fmt(ex/dr,1)} min dump`:`${fmt(bt,0)} min burn`;out("o-dump",tx);
+  out("o-lmsg",`Too heavy by ${wu(ex)}. ${dr>0?`Dump down to ${wu(maxf)} (~${fmt(ex/dr,1)} min), or burn it off (~${fmt(bt,0)} min holding).`:`Burn down to ${wu(maxf)} – about ${fmt(bt,0)} min at holding fuel flow.`}`,"msg warn")}
+
+function cFuel(){const a=cur(),n=num("f-now"),ff=num("f-ff"),gs=num("f-gs"),d=num("f-dist"),r=num("f-res")||0,fill=num("f-fill");
+  const h=n/ff;out("o-endur",hm(h),"big");out("o-range",fmt(h*gs)+" nm");const fd=n-d/gs*ff;out("o-fdest",wu(fd));
+  out("o-onload",wu(Math.max(0,fill-n)));out("o-fpct",fmt(n/toU(a.fuel)*100)+" %");
+  out("o-fmsg",fd>=r?`You arrive ${wu(fd-r)} above your reserve.`:fd>=0?`You arrive below reserve by ${wu(r-fd)}.`:`Not enough fuel – short by ${wu(-fd+r)} including reserve.`,"msg "+(fd>=r?"ok":fd>=0?"warn":"bad"))}
+
+function rel(wd,ws,brc,ss){const ax=ws*Math.sin(rad(wd))+ss*Math.sin(rad(brc)),ay=ws*Math.cos(rad(wd))+ss*Math.cos(rad(brc));return{sp:Math.hypot(ax,ay),from:norm(deg(Math.atan2(ax,ay)))}}
+function cBoat(){const[off,dflt]=$("w-ship").value.split("|").map(Number),wd=num("w-wd"),ws=num("w-ws")||0,brc=num("w-brc"),ss=num("w-ss")||0,tgt=num("w-tgt"),mx=num("w-max")||30;
+  const fb=norm(brc-off),R=rel(wd,ws,brc,ss);let dif=norm(R.from-fb);if(dif>180)dif-=360;
+  const ax=R.sp*Math.cos(rad(dif)),cx=R.sp*Math.sin(rad(dif));
+  out("o-wod",fmt(ax,1)+" kt","big "+(ax>=tgt-2&&Math.abs(cx)<=7?"":ax<15?"bad":"warn"));out("o-wx",fmt(Math.abs(cx),1)+" kt "+(Math.abs(cx)<.5?"":cx>0?"from right":"from left"));
+  out("o-wrel",`${fmt(R.sp,0)} kt from ${hdg(R.from)}`);out("o-fb",hdg(fb));
+  // best BRC/speed to put target wind straight down the landing area
+  let best=null;for(let b=0;b<360;b+=.1){const f=rad(b-off),s=off?-(ws*Math.sin(rad(wd))*Math.cos(f)-ws*Math.cos(rad(wd))*Math.sin(f))/Math.sin(rad(off)):(Math.abs(norm(b-wd+180)-180)<.06?Math.max(0,tgt-ws):NaN);
+    if(!(s>=0&&s<=mx))continue;const wod=ws*Math.cos(rad(wd)-f)+s*Math.cos(rad(off)),e=Math.abs(wod-tgt);if(wod>0&&(!best||e<best.e))best={b,s,wod,e}}
+  if(best){out("o-sug",`${hdg(best.b)} / ${fmt(best.s)} kt`);out("o-wmsg",best.e<1?`Steer ${hdg(best.b)} at ${fmt(best.s)} kt for ${fmt(best.wod)} kt straight down the ${off?"angled deck":"deck"}.`:`Best possible: ${hdg(best.b)} at ${fmt(best.s)} kt gives ${fmt(best.wod)} kt with zero crosswind.`,"msg")}else{out("o-sug","–");out("o-wmsg","No zero-crosswind solution within ship max speed.","msg warn")}
+  drawDeck(off,dif,R.sp)}
+function drawDeck(off,dif,sp){const a=dif-off;// wind from angle relative to ship bow
+  const t=rad(a+0),L=Math.min(90,30+sp*1.6),x=Math.sin(t)*L,y=-Math.cos(t)*L;
+  $("deck").innerHTML=`<path d="M0,-78 L16,-52 L18,70 L-18,70 L-16,-52Z" fill="#22323c" stroke="#3a4f5c"/>
+  <g transform="rotate(${-off} 0 55)"><line x1="0" y1="55" x2="0" y2="-40" stroke="#7ef0a0" stroke-width="2" stroke-dasharray="6 5"/></g>
+  <line x1="${x}" y1="${y}" x2="${x*.25}" y2="${y*.25}" stroke="#ffbf5e" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="${x*.25}" cy="${y*.25}" r="5" fill="#ffbf5e"/>
+  <text x="${x*1.05}" y="${y*1.05+5}" fill="#ffbf5e" font-size="12" text-anchor="middle">wind</text>
+  <text x="-96" y="-86" fill="#8aa0ad" font-size="11">bow ↑ · green = landing line</text>`}
+
+function cDesc(){const a=num("d-alt"),t=num("d-tgt"),gs=num("d-gs"),g=num("d-ang"),ext=num("d-ext")||0,dh=a-t,tn=Math.tan(rad(g));
+  const dist=dh/(6076.12*tn),vvi=gs*6076.12/60*tn;out("o-tod",fmt(dist+ext,1)+" nm","big");out("o-vvi",fmt(vvi)+" fpm");out("o-dtime",hm(dh/vvi/60));out("o-hpn",fmt(6076.12*tn)+" ft");out("o-gs3",fmt(gs*6076.12/60*Math.tan(rad(3)))+" fpm")}
+
+function cWind(){const r=num("r-rwy"),d=num("r-wd"),s=num("r-ws")||0,gu=num("r-gu")||0,tas=num("r-tas");const a=rad(d-r),h=s*Math.cos(a),x=s*Math.sin(a);
+  out("o-hw",(h<0?"Tail ":"")+fmt(Math.abs(h),1)+" kt","big "+(h<0?"warn":""));out("o-xw",fmt(Math.abs(x),1)+" kt "+(Math.abs(x)<.5?"":x>0?"from right":"from left"));
+  out("o-gx",gu>s?fmt(Math.abs(gu*Math.sin(a)),1)+" kt":"–");const wca=deg(Math.asin(Math.max(-1,Math.min(1,x/tas))));out("o-wca",fmt(Math.abs(wca),1)+"° "+(Math.abs(wca)<.1?"":wca>0?"right":"left"));
+  out("o-wgs",fmt(tas*Math.cos(rad(wca))-h)+" kt")}
+
+function cSpeed(){const ias=num("s-ias"),alt=num("s-alt"),dev=num("s-dev")||0;const a0=661.4786,P0=101325;
+  const h=alt*0.3048,T=(h<11000?288.15-0.0065*h:216.65)+dev,P=h<11000?P0*Math.pow(1-2.25577e-5*h,5.25588):22632*Math.exp(-(h-11000)/6341.6);
+  const qc=P0*(Math.pow(1+0.2*(ias/a0)**2,3.5)-1),M=Math.sqrt(5*(Math.pow(qc/P+1,2/7)-1)),tas=M*38.967854*Math.sqrt(T);
+  out("o-tas",fmt(tas)+" kt","big");out("o-mach",fmt(M,2));out("o-taskm",fmt(tas*1.852)+" km/h");out("o-oat",fmt(T-273.15)+" °C");out("o-iaskm",fmt(ias*1.852)+" km/h")}
+
+const sec=s=>{const p=String(s).trim().split(/[:.]/).map(Number);if(p.some(isNaN))return NaN;return(p[0]||0)*3600+(p[1]||0)*60+(p[2]||0)};
+function cTot(){let n=sec($("t-now").value),t=sec($("t-tot").value),d=num("t-dist"),gs=num("t-gs");let tg=t-n;if(tg<-43200)tg+=86400;
+  const req=d/(tg/3600);out("o-reqgs",tg>0?fmt(req)+" kt":"TOT passed","big "+(tg>0?"":"bad"));out("o-ttg",ms(tg));out("o-reqkm",tg>0?fmt(req*1.852)+" km/h":"–");
+  const eta=n+d/gs*3600;out("o-eta",isFinite(eta)?ms(norm(eta/240)*240).replace("−",""):"–");const el=eta-t;out("o-el",isFinite(el)?(Math.abs(el)<1?"on time":ms(Math.abs(el))+(el<0?" early":" late")):"–")}
+$("t-set").onclick=()=>{const d=new Date();$("t-now").value=[d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,"0")).join(":");calc()};
+
+const CONV=[["lb","kg",KG],["nm","km",1.852],["kt","km/h",1.852],["kt","m/s",0.514444],["ft","m",0.3048],["inHg","hPa",33.8639],["mmHg","hPa",1.33322],["US gal jet fuel","lb",6.7],["litres jet fuel","kg",0.8],["°F","°C",null]];
+$("convgrid").innerHTML=CONV.map((c,i)=>`<label>${c[0]}<input data-c="${i}" data-s="0" type="number" inputmode="decimal"></label><label>${c[1]}<input data-c="${i}" data-s="1" type="number" inputmode="decimal"></label>`).join("");
+$("convgrid").addEventListener("input",e=>{const i=e.target.dataset.c,s=e.target.dataset.s;if(i==null)return;const c=CONV[i],v=parseFloat(e.target.value),o=$("convgrid").querySelector(`[data-c="${i}"][data-s="${1-s}"]`);
+  if(!isFinite(v)){o.value="";return}let r;if(c[2]==null)r=s=="0"?(v-32)*5/9:v*9/5+32;else r=s=="0"?v*c[2]:v/c[2];o.value=+r.toFixed(r<10?3:1)});
+function cQfe(){const q=num("q-qnh"),e=num("q-elev")*0.3048;const qfe=q*Math.pow(1-2.25577e-5*e,5.25588);out("o-qfe",fmt(qfe)+" hPa","big");out("o-qfemm",fmt(qfe/1.33322));out("o-qfein",fmt(qfe/33.8639,2))}
+
+function calc(){for(const f of[cLoad,cBingo,cLand,cFuel,cBoat,cDesc,cWind,cSpeed,cTot,cQfe])try{f()}catch(e){console.log(e)}}
+document.querySelector("main").addEventListener("input",e=>{if(!e.target.closest("#acfields,#convgrid"))calc()});
+document.querySelector("main").addEventListener("change",e=>{if(e.target.tagName=="SELECT")calc()});
+
+setAc(store.get("ac","fa18c"));showTab(store.get("tab","bingo"));
+window.dcsCalc={ids:AC.map(a=>a.id),select:setAc,calc}; // used by navlink.js
+}
+</script>
+<script src="navlink.js"></script>
+</body>
+</html>
