@@ -29,4 +29,75 @@ window.navlink=function(info){
   if(changed)window.dcsCalc.calc();
 };
 window.navlinkTypes=TYPES;
+
+// ---------- "Fill from DCS": one snapshot of the aircraft, plus the waypoint chosen in the app ----------
+const KG=0.45359237,KT=1.943844,FT=3.28084,NM=3440.065; // NM = earth radius in nautical miles
+const has=v=>typeof v=="number"&&isFinite(v);
+const rad=a=>a*Math.PI/180,deg=r=>r*180/Math.PI,norm=a=>((a%360)+360)%360;
+
+function leg(a,b){ // great-circle distance (nm) and true bearing from a to b
+  const p1=rad(a.lat),p2=rad(b.lat),dl=rad(b.lon-a.lon);
+  const h=Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+  return{nm:2*NM*Math.asin(Math.sqrt(h)),brg:norm(deg(Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))))};
+}
+
+// state: the PC's snapshot (SI units); wp: {name,lat,lon,elevM?} or null. onlyLeg: a different waypoint was picked,
+// so only the distance-dependent fields change and edits made since the fill stay. Returns a short report.
+window.navlinkFill=function(state,wp,onlyLeg){
+  const C=window.dcsCalc,filled=[],missing=[];
+  const put=(id,v,dec=0)=>{const e=document.getElementById(id);if(e&&has(v))e.value=dec?v.toFixed(dec):String(Math.round(v))};
+  const id=TYPES[state.type];
+  if(!id)return "The calculator has no data for "+state.type+".";
+  const wind=has(state.windN)&&has(state.windE);
+  if(!onlyLeg){
+  lastType=state.type; // so the automatic selection does not reset what is filled in here
+  if(document.getElementById("ac").value!==id)C.select(id);
+  filled.push("aircraft");
+  const weight=kg=>C.unit()=="kg"?kg:kg/KG;
+
+  if(state.stations){
+    const d=C.stores(),map={},unknown=[];
+    for(const s of state.stations){
+      if(!(s.count>0)||!s.clsid)continue;
+      const st=d.st.find(x=>x[0]===s.n),match=i=>d.stores[i][2]&&d.stores[i][2].includes(s.clsid);
+      let i=st?st[1].find(match):undefined;
+      if(i===undefined){const j=d.stores.findIndex((x,j)=>match(j));if(j>=0)i=j}
+      if(i===undefined)unknown.push(s.n);else map[s.n]=i;
+    }
+    C.loadout(map);filled.push("loadout ("+Object.keys(map).length+" stations)");
+    if(unknown.length)missing.push("unknown store on station "+unknown.join(", "));
+  }else missing.push("loadout");
+
+  // module fuel exports are not all trustworthy: refuse values that cannot be kilograms for this aircraft
+  const capKg=C.current().fuel*KG,int=state.fuelIntKg,ext=has(state.fuelExtKg)&&state.fuelExtKg>0?state.fuelExtKg:0;
+  if(has(int)&&int>1.5&&int<=capKg*1.15){
+    put("to-fuel",weight(int));for(const f of["l-fuel","b-now","f-now"])put(f,weight(int+ext));filled.push("fuel");
+  }else missing.push("fuel");
+
+  const gs=has(state.velN)&&has(state.velE)?Math.hypot(state.velN,state.velE)*KT:NaN,flying=gs>50;
+  if(has(state.altM)){put("d-alt",state.altM*FT);put("s-alt",state.altM*FT)}
+  if(flying){
+    for(const f of["d-gs","t-gs","f-gs"])put(f,gs);
+    if(has(state.iasMs))put("s-ias",state.iasMs*KT);
+    if(has(state.tasMs))put("r-tas",state.tasMs*KT);
+    if(state.flowKgS>0)put("f-ff",weight(state.flowKgS*3600));else missing.push("fuel flow");
+    filled.push("speed");
+  }else missing.push("speed and fuel flow (not airborne: planning values kept)");
+
+  if(wind){put("r-wd",norm(deg(Math.atan2(-state.windE,-state.windN))));put("r-ws",Math.hypot(state.windN,state.windE)*KT);filled.push("wind")}
+  if(has(state.timeS)){const t=Math.floor(state.timeS);document.getElementById("t-now").value=[t/3600,t%3600/60,t%60].map(x=>String(Math.floor(x)).padStart(2,"0")).join(":");filled.push("mission time")}
+  }
+
+  let to="";
+  if(wp&&has(state.lat)&&has(state.lon)){
+    const l=leg(state,wp),head=wind?-(state.windN*Math.cos(rad(l.brg))+state.windE*Math.sin(rad(l.brg)))*KT:0;
+    for(const f of["b-dist","f-dist","t-dist"])put(f,l.nm,1);
+    put("b-hw",head);
+    if(has(wp.elevM)){const elev=wp.elevM*FT;put("q-elev",elev);put("d-tgt",Math.round((elev+1000)/100)*100)}
+    to=wp.name+": "+l.nm.toFixed(0)+" nm, bearing "+String(Math.round(l.brg)%360).padStart(3,"0")+"° true.\n";
+  }else if(wp)missing.push("distance (no position)");
+  else missing.push("distance (choose a waypoint)");
+  C.refresh();
+  return to+(filled.length?"Filled: "+filled.join(", ")+".":"")+(missing.length?"\nNot filled: "+missing.join("; ")+".":"");
+};
 }

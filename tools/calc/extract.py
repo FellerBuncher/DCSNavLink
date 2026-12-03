@@ -1,8 +1,10 @@
 import re, json, sys
 src = sys.argv[1]
 W = {}
-for m in re.finditer(r'^    (\w+) = \{"clsid": "(?:[^"\\]|\\.)*", "name": "((?:[^"\\]|\\.)*)", "weight": ([\d.]+|None)', open(src+'/dcs/weapons_data.py').read(), re.M):
-    W[m[1]] = (m[2].replace('\\"','"'), None if m[3]=='None' else float(m[3]))
+IDS = {}  # (name, weight) -> DCS CLSIDs, so a loadout read from DCS can be matched to a store
+for m in re.finditer(r'^    (\w+) = \{"clsid": "((?:[^"\\]|\\.)*)", "name": "((?:[^"\\]|\\.)*)", "weight": ([\d.]+|None)', open(src+'/dcs/weapons_data.py').read(), re.M):
+    W[m[1]] = (m[3].replace('\\"','"'), None if m[4]=='None' else float(m[4]))
+    IDS.setdefault(W[m[1]], []).append(m[2])
 def classes(path):
     txt = open(path).read()
     parts = re.split(r'^class (\w+)\((?:PlaneType|HelicopterType)\):\n', txt, flags=re.M)
@@ -41,6 +43,6 @@ for our, cls in MAP.items():
                 if it not in stations[n]: stations[n].append(it)
     names = sorted({it for items in stations.values() for it in items}, key=lambda x: x[0].lower())
     idx = {it: i for i, it in enumerate(names)}
-    res[our] = dict(fuelKg=base['fuel'], stores=[[n, round(w, 1)] for n, w in names],
+    res[our] = dict(fuelKg=base['fuel'], stores=[[n, round(w, 1), sorted(set(IDS[(n, w)]))] for n, w in names],
                     st=[[n, [idx[it] for it in stations[n]]] for n in sorted(stations) if stations[n]])
 print(json.dumps(res, separators=(',', ':'), ensure_ascii=False))

@@ -181,6 +181,8 @@ public class KneeboardTests : IDisposable
         Assert.Equal("G|q|-284000.0,683000.0", DcsCodec.GeoRequest("q", new[] { (-284000.0, 683000.0) }));
         var j = Assert.IsType<DcsMissionChunk>(DcsCodec.Parse("J|77|2|3|{\"a\":\"x|y\"}"));
         Assert.Equal(("77", 2, 3, "{\"a\":\"x|y\"}"), (j.Id, j.Index, j.Count, j.Data));
+        var snap = Assert.IsType<DcsSnapshot>(DcsCodec.Parse("A|s1|{\"clsid\":\"a|b\"}"));
+        Assert.Equal(("s1", "{\"clsid\":\"a|b\"}"), (snap.RequestId, snap.Json));
         var x = Assert.IsType<DcsDiagnostic>(DcsCodec.Parse("X|mission|DCS.getCurrentMission() not available"));
         Assert.Equal("mission", x.What);
     }

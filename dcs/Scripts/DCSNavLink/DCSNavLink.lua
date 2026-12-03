@@ -24,6 +24,7 @@
     G|<req>|lat,lon;...                 answer to G|<req>|x,y;... (mission map -> geo)
     P|<lat>|<lon>|<elev>|<camAlt>|<f10>
     E|<req>|e1;e2;...
+    A|<req>|<json>                      answer to A|<req> (own-ship snapshot: position, speeds, wind, fuel, stations)
     D|<batch>|<done|stopped|error>|<message>
 ]==]
 
@@ -143,6 +144,52 @@ local function sendCamera()
     local geo = LoLoCoordinatesToGeoCoordinates(p.x, p.z)
     local elev = LoGetAltitude(p.x, p.z) or 0
     send(string.format("P|%.7f|%.7f|%.1f|%.0f|%d", geo.latitude, geo.longitude, elev, p.y, isF10(cam) and 1 or 0))
+end
+
+---------------------------------------------------------------- own-ship snapshot (calculator "Fill from DCS")
+local function jsonString(s)
+    return '"' .. string.gsub(tostring(s), '[%c"\\]', function(c) return string.format("\\u%04x", string.byte(c)) end) .. '"'
+end
+
+-- one-off read on request; every value is optional because servers and modules can withhold any of them
+local function snapshot()
+    local out = {}
+    local function num(key, v)
+        if type(v) == "number" and v == v and v > -1e12 and v < 1e12 then out[#out + 1] = string.format('"%s":%.7f', key, v) end
+    end
+    local function try(fn) if not fn then return nil end local ok, v = pcall(fn) if ok then return v end return nil end
+
+    local sd = try(LoGetSelfData)
+    if not sd or not sd.Name then return '{"error":"DCS exports no own aircraft (not in a cockpit, or the server forbids it)"}' end
+    out[#out + 1] = '"type":' .. jsonString(sd.Name)
+    if sd.LatLongAlt then
+        num("lat", sd.LatLongAlt.Lat); num("lon", sd.LatLongAlt.Long); num("altM", sd.LatLongAlt.Alt)
+    end
+    num("hdgRad", sd.Heading)
+    num("iasMs", try(LoGetIndicatedAirSpeed))
+    num("tasMs", try(LoGetTrueAirSpeed))
+    local v = try(LoGetVectorVelocity)       -- x = north, z = east
+    if v then num("velN", v.x); num("velE", v.z) end
+    local w = try(LoGetVectorWindVelocity)   -- the direction the air moves TO
+    if w then num("windN", w.x); num("windE", w.z) end
+    local start, model = try(LoGetMissionStartTime), try(LoGetModelTime)
+    if start and model then num("timeS", (start + model) % 86400) end
+    local e = try(LoGetEngineInfo)
+    if e then
+        num("fuelIntKg", e.fuel_internal); num("fuelExtKg", e.fuel_external)
+        if e.FuelConsumption then num("flowKgS", (e.FuelConsumption.left or 0) + (e.FuelConsumption.right or 0)) end
+    end
+    local p = try(LoGetPayloadInfo)
+    if p and p.Stations then
+        local st = {}
+        for n, s in pairs(p.Stations) do
+            if type(n) == "number" and type(s) == "table" then
+                st[#st + 1] = string.format('{"n":%d,"clsid":%s,"count":%d}', n, jsonString(s.CLSID or ""), tonumber(s.count) or 0)
+            end
+        end
+        out[#out + 1] = '"stations":[' .. table.concat(st, ",") .. "]"
+    end
+    return "{" .. table.concat(out, ",") .. "}"
 end
 
 ---------------------------------------------------------------- commands from PC
@@ -527,6 +574,14 @@ local function handle(msg)
         for i = 1, n do
             send("Y|" .. req .. "|" .. i .. "|" .. n .. "|" .. string.sub(all, (i - 1) * size + 1, i * size))
         end
+    elseif t == "A" then
+        local f = fields(msg, "|")
+        local ok, json = pcall(snapshot)
+        if not ok then
+            log.write(LOG, log.WARNING, "snapshot: " .. tostring(json))
+            json = '{"error":"reading the aircraft state failed, see dcs.log"}'
+        end
+        send("A|" .. (f[2] or "") .. "|" .. json)
     elseif t == "G" then
         -- mission editor x,y (x = north) -> lat,lon via the map's own projection
         local f = fields(msg, "|")

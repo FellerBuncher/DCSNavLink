@@ -23,6 +23,8 @@ public sealed record DcsGeo(string RequestId, (double Lat, double Lon)[] Points)
 /// <summary>Camera line: P|lat|lon|elev|alt|f10</summary>
 public sealed record DcsCamera(double Lat, double Lon, double ElevM, double CamAltM, bool F10);
 public sealed record DcsElevations(string RequestId, double[] ElevM);
+/// <summary>Answer to an A request: own-ship snapshot as JSON (A|req|json).</summary>
+public sealed record DcsSnapshot(string RequestId, string Json);
 public sealed record DcsBatchDone(string Batch, string State, string Message);
 
 /// <summary>Encodes/decodes the tiny pipe-separated localhost protocol spoken with DCSNavLink.lua.</summary>
@@ -49,6 +51,9 @@ public static class DcsCodec
                 case 'J':
                     var j = line.Split('|', 5); // JSON data may contain '|'
                     return j.Length == 5 ? new DcsMissionChunk(j[1], Int(j[2]), Int(j[3]), j[4]) : null;
+                case 'A':
+                    var a = line.Split('|', 3);
+                    return a.Length == 3 ? new DcsSnapshot(a[1], a[2]) : null;
                 case 'Y':
                     var y = line.Split('|', 5);
                     return y.Length == 5 ? new DcsDumpChunk(y[1], Int(y[2]), Int(y[3]), y[4]) : null;

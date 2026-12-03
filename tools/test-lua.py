@@ -262,6 +262,33 @@ lua.globals().INBOX[1] = "G|r1|-284000.0,683000.0;1,2"
 lua.globals().run_frames(1)
 check("G|r1|41.5000000,42.2500000;41.5000000,42.2500000" in sent(lua), "mission x/y converted through LoLoCoordinatesToGeoCoordinates")
 
+# own-ship snapshot for the calculator: full data, then a server that withholds the optional parts
+lua.execute("""
+    SELF.LatLongAlt = { Lat = 41.5, Long = 42.25, Alt = 3000 }; SELF.Heading = 1.5
+    function LoGetTrueAirSpeed() return 200 end
+    function LoGetVectorVelocity() return { x = 200, y = 0, z = 0 } end
+    function LoGetVectorWindVelocity() return { x = -5, y = 0, z = 0 } end
+    function LoGetMissionStartTime() return 36000 end
+    function LoGetModelTime() return 61 end
+    function LoGetEngineInfo() return { fuel_internal = 2500, fuel_external = 100, FuelConsumption = { left = 0.5, right = 0.5 } } end
+    function LoGetPayloadInfo() return { Stations = { [1] = { CLSID = '{AIM-"9"}', count = 1 }, [2] = { CLSID = '', count = 0 } } } end
+    INBOX[1] = 'A|s1'
+""")
+lua.globals().run_frames(1)
+snap = [s for s in sent(lua) if s.startswith("A|s1|")]
+doc = json.loads(snap[-1].split("|", 2)[2]) if snap else {}
+check(doc.get("type") == "F-16C_50" and doc.get("fuelIntKg") == 2500 and doc.get("flowKgS") == 1 and doc.get("timeS") == 36061
+      and doc.get("lat") == 41.5 and doc.get("windN") == -5, "snapshot: aircraft, fuel, flow, time, position and wind")
+check(sorted((s["n"], s["clsid"], s["count"]) for s in doc.get("stations", [])) == [(1, '{AIM-"9"}', 1), (2, "", 0)], "snapshot: stations with CLSID and count (quotes escaped)")
+lua.execute("LoGetPayloadInfo = function() error('not allowed') end; LoGetEngineInfo = function() return nil end; INBOX[1] = 'A|s2'")
+lua.globals().run_frames(1)
+doc = json.loads([s for s in sent(lua) if s.startswith("A|s2|")][-1].split("|", 2)[2])
+check(doc.get("type") == "F-16C_50" and "stations" not in doc and "fuelIntKg" not in doc, "snapshot: withheld values are left out, the rest still arrives")
+lua.execute("OLDSELF = SELF; SELF = nil; INBOX[1] = 'A|s3'")
+lua.globals().run_frames(1)
+check("error" in json.loads([s for s in sent(lua) if s.startswith("A|s3|")][-1].split("|", 2)[2]), "snapshot: no own aircraft is reported as an error")
+lua.execute("SELF = OLDSELF")
+
 # ---------------------------------------------------------------- 3b. the REAL DCS-ExportScripts (Stream Deck), F/A-18C
 ES = os.path.join(ROOT, ".tools", "ref", "DCS-ExportScripts", "Scripts", "DCS-ExportScript")
 if os.path.isdir(ES):

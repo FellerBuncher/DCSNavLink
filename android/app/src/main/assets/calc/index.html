@@ -598,7 +598,8 @@ document.querySelector("main").addEventListener("input",e=>{if(!e.target.closest
 document.querySelector("main").addEventListener("change",e=>{if(e.target.tagName=="SELECT")calc()});
 
 setAc(store.get("ac","fa18c"));showTab(store.get("tab","bingo"));
-window.dcsCalc={ids:AC.map(a=>a.id),select:setAc,calc}; // used by navlink.js
+window.dcsCalc={ids:AC.map(a=>a.id),select:setAc,calc,current:()=>cur(),unit:()=>unit,stores:()=>sd(), // used by navlink.js
+  loadout(s){LD.s=s;LD.rem={};ldSave()},refresh(){syncPct();calc()}};
 }
 </script>
 <script src="navlink.js"></script>

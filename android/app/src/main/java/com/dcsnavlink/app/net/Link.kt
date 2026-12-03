@@ -165,7 +165,7 @@ class Link {
                 else o.getJSONArray("values").let { a -> d.complete(DoubleArray(a.length()) { a.getDouble(it) }) }
             }
             "error" -> _events.tryEmit(LinkEvent.Error(o.optString("msg")))
-            "fileReply", "dumpReply" -> pendingFile.remove(o.optString("req"))?.complete(o)
+            "fileReply", "dumpReply", "stateReply" ->pendingFile.remove(o.optString("req"))?.complete(o)
             // kneeboard manifest and image chunks go straight to the store (on this IO thread, nothing dropped)
             "kb", "kbImg" -> kneeboardHandler?.invoke(o)
         }
@@ -232,6 +232,9 @@ class Link {
         text.chunked(3000).forEachIndexed { i, part -> android.util.Log.i("DCSNavLinkDump", "[$i] $part") }
         return text
     }
+
+    /** One snapshot of the aircraft flown in DCS (position, fuel, loadout, ...) for the calculator. */
+    suspend fun aircraftState(): JSONObject = fileRequest(JSONObject().put("t", "state")).getJSONObject("state")
 
     suspend fun enter(request: JSONObject): Boolean = send(request.put("t", "enter"))
 

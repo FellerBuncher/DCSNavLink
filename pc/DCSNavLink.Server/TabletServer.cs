@@ -161,6 +161,17 @@ public sealed class TabletServer : IDisposable
                 catch (Exception ex) when (ex is TimeoutException or IOException) { dreply["error"] = ex.Message; }
                 await c.Session.SendAsync(dreply.ToJsonString(), _cts.Token);
                 break;
+            case "state": // calculator "Fill from DCS": one snapshot of the own aircraft
+                var sreply = new JsonObject { ["t"] = "stateReply", ["req"] = node!["req"]?.GetValue<string>() ?? "" };
+                try
+                {
+                    var snap = JsonNode.Parse(await _dcs.SnapshotAsync(_cts.Token))!.AsObject();
+                    if (snap["error"]?.GetValue<string>() is { } why) { sreply["ok"] = false; sreply["error"] = why; }
+                    else { sreply["ok"] = true; sreply["state"] = snap; }
+                }
+                catch (Exception ex) when (ex is TimeoutException or JsonException) { sreply["ok"] = false; sreply["error"] = ex.Message; }
+                await c.Session.SendAsync(sreply.ToJsonString(), _cts.Token);
+                break;
             case "crash": // tablet app crashed in its previous run: keep the report in the PC log for diagnosis
                 string report = node!["text"]?.GetValue<string>() ?? "";
                 Log.Error($"Tablet {c.Name} crash report:{Environment.NewLine}{(report.Length > 20000 ? report[..20000] : report)}");

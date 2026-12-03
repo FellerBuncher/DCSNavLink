@@ -142,6 +142,9 @@ public sealed class DcsBridge : IDisposable
                     GuiActivity?.Invoke();
                     Log.Warn("DCS hook reports " + LastDiagnostic);
                     break;
+                case DcsSnapshot sn:
+                    if (_snapshots.TryRemove(sn.RequestId, out var st)) st.TrySetResult(sn.Json);
+                    break;
                 case DcsGeo g:
                     if (_geo.TryRemove(g.RequestId, out var gt)) gt.TrySetResult(g.Points);
                     break;
@@ -201,6 +204,22 @@ public sealed class DcsBridge : IDisposable
         try { return await p.Done.Task.WaitAsync(timeout.Token); }
         catch (OperationCanceledException) { throw new TimeoutException("DCS did not answer (is the export script running?)"); }
         finally { _dumps.TryRemove(id, out _); }
+    }
+
+    readonly ConcurrentDictionary<string, TaskCompletionSource<string>> _snapshots = new();
+
+    /// <summary>One-off read of the own aircraft (position, fuel, loadout, ...) as JSON, for the tablet's calculator.</summary>
+    public async Task<string> SnapshotAsync(CancellationToken ct)
+    {
+        string id = Guid.NewGuid().ToString("N")[..8];
+        var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _snapshots[id] = tcs;
+        Send("A|" + id);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(3000);
+        try { return await tcs.Task.WaitAsync(timeout.Token); }
+        catch (OperationCanceledException) { throw new TimeoutException("DCS did not answer (in a cockpit, with the export script running? Restart DCS after an update)"); }
+        finally { _snapshots.TryRemove(id, out _); }
     }
 
     /// <summary>Starts a display-reading routine in DCSNavLink.lua (e.g. F-14B(U) CDNU entry).</summary>
