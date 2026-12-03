@@ -429,7 +429,7 @@ const groups=[...new Set(AC.map(a=>a.group))];
 $("ac").innerHTML=groups.map(g=>`<optgroup label="${g}">`+AC.filter(a=>a.group==g).map(a=>`<option value="${a.id}">${a.name}</option>`).join("")+"</optgroup>").join("");
 $("tabs").innerHTML=TABS.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
 
-function showTab(t){if(!$(t))t="bingo";for(const b of $("tabs").children)b.classList.toggle("on",b.dataset.t==t);for(const s of document.querySelectorAll("main>section"))s.classList.toggle("on",s.id==t);store.set("tab",t);const b=[...$("tabs").children].find(b=>b.dataset.t==t);b&&b.scrollIntoView({inline:"center",block:"nearest"})}
+function showTab(t){if(!$(t)||(t=="boat"&&!ac.deck))t="bingo";for(const b of $("tabs").children)b.classList.toggle("on",b.dataset.t==t);for(const s of document.querySelectorAll("main>section"))s.classList.toggle("on",s.id==t);store.set("tab",t);const b=[...$("tabs").children].find(b=>b.dataset.t==t);b&&b.scrollIntoView({inline:"center",block:"nearest"})}
 $("tabs").onclick=e=>{const t=e.target.dataset.t;if(t)showTab(t)};
 
 function fillAc(){ // prefill aircraft-dependent fields
@@ -450,8 +450,10 @@ $("acfields").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)ret
 $("ac-reset").onclick=()=>{delete over[ac.id];store.set("over",over);acFields();fillAc();spec();calc()};
 
 function setAc(id,keep){ac=AC.find(a=>a.id==id)||AC[0];$("ac").value=ac.id;store.set("ac",ac.id);LD=Object.assign({s:{},rem:{},cust:[]},store.get("ld."+ac.id,{}));
-  if(!keep){unit=store.get("unit."+ac.id,ac.unit)}units();spec();acFields();fillAc();$("l-other").value=Math.round(toU(store.get("oth."+ac.id,0)));stnBuild();loDraw();calc()}
+  if(!keep){unit=store.get("unit."+ac.id,ac.unit)}units();spec();acFields();fillAc();deckTab();$("l-other").value=Math.round(toU(store.get("oth."+ac.id,0)));stnBuild();loDraw();calc()}
 $("ac").onchange=e=>setAc(e.target.value);
+function deckTab(){ // carrier wind only for aircraft that operate from a ship
+  const b=$("tabs").querySelector('[data-t="boat"]');b.hidden=!ac.deck;if(!ac.deck&&$("boat").classList.contains("on"))showTab("bingo")}
 function setUnit(u){if(u==unit)return;// convert weight inputs in place
   const f=u=="kg"?KG:1/KG;for(const el of document.querySelectorAll("input")){if(el.closest("label")&&el.closest("label").querySelector(".u")||el.dataset.k&&!["tas"].includes(el.dataset.k)){const v=parseFloat(el.value);if(isFinite(v))el.value=Math.round(v*f)}}
   unit=u;store.set("unit."+ac.id,u);units();spec();stnBuild();loDraw();calc()}
