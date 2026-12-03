@@ -111,7 +111,7 @@ Layout:
 - `pc/DCSNavLink.Core`: modules, coordinates, crypto, DCS codec (unit-tested)
 - `pc/DCSNavLink.Server`: tray app
 - `pc/DCSNavLink.Setup`: self-contained installer (`tools/test-setup.ps1` checks install, re-install and uninstall)
-- `pc/DCSNavLink.Tests`: 69 tests (incl. a synthetic .miz for the kneeboard and the plan-file store)
+- `pc/DCSNavLink.Tests`: 88 tests (incl. a synthetic .miz for the kneeboard and the plan-file store)
 - `pc/DCSNavLink.E2E`: real exe + fake DCS + encrypted client
 - `android/`: Kotlin / Jetpack Compose app; the calculator is a bundled web page in `app/src/main/assets/calc/`, with its DCS stations and stores regenerated from [pydcs](https://github.com/pydcs/dcs) by `tools/calc/extract.py <pydcs checkout> "<contents of tools/calc/map.json>"`
 
@@ -147,8 +147,8 @@ The crash report is saved on the tablet: **Settings → Crash report from the la
 - Kneeboard pages that DCS *generates* in the cockpit (briefing, nav data) are drawn inside the game and are not saved as files, so they can't be copied 1:1. DCSNavLink rebuilds the same information from the mission file instead. Module-specific generated pages (e.g. a module's own DTC/comm card pages) are not reproduced. Wind is shown as "from"; the mission file stores the opposite direction (verify once against the F10 weather).
 - The release APK is signed with the debug key. Use your own keystore if you distribute it.
 
-Credits: key codes and sequences are derived from CoordinateConverter (MIT, Paul Meckel), DCS TheWay (aronCiucu), DCS-BIOS, DCS-DTC, DCSWaypointEditor and Chuck's guides. The calculator's stations, stores and weights come from pydcs (MIT).
+Credits: key codes and sequences are derived from CoordinateConverter (MIT, Paul Meckel), DCS TheWay (aronCiucu), DCS-BIOS, DCS-DTC, DCSWaypointEditor and Chuck's guides. The calculator's stations, stores and weights come from pydcs (LGPL-3.0-or-later, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE), except the generated calculator data from pydcs, which is LGPL-3.0-or-later: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
