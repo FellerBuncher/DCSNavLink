@@ -20,6 +20,8 @@ public sealed class KneeboardService : IDisposable
     string _scheduledIdentity = "";
     string? _lastMissionJson;
     int _geoRetries;
+    // the last build had a route but the export script was silent (DCS paused, in a menu or still loading)
+    volatile bool _awaitingExport;
 
     public Kneeboard? Current { get; private set; }
     public string? ManifestJson { get; private set; }
@@ -43,6 +45,7 @@ public sealed class KneeboardService : IDisposable
         {
             // slot changes in multiplayer, or a PC app started mid-flight without GUI-hook info yet.
             // Status arrives ~1 Hz: only (re)schedule when the identity changes, or the debounce never expires.
+            if (_awaitingExport) { _awaitingExport = false; _geoRetries = 0; Schedule(); } // it is running again: add the positions
             string id = Identity();
             if (id != _scheduledIdentity && (s.Model != "none" || _dcs.Mission?.InFlight == true))
             {
@@ -119,7 +122,8 @@ public sealed class KneeboardService : IDisposable
                 Log.Info($"Route positions not available yet, retry {_geoRetries}/3 in 10 s");
                 Schedule(10000);
             }
-            if (toGeo == null && kb.Pages.Any(p => p.Kind == "route"))
+            _awaitingExport = toGeo == null && kb.Pages.Any(p => p.Kind == "route");
+            if (_awaitingExport)
                 kb.Warnings.Add("Route positions need DCSNavLink's export script, which is not running (see the Link screen).");
             Current = kb;
             ManifestJson = Manifest(kb);

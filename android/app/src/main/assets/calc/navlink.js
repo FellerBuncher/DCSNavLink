@@ -86,8 +86,11 @@ window.navlinkFill=function(state,wp,onlyLeg){
   }else missing.push("loadout");
 
   // module fuel exports are not all trustworthy: refuse values that cannot be kilograms for this aircraft
-  const capKg=C.current().fuel*KG,int=state.fuelIntKg,ext=has(state.fuelExtKg)&&state.fuelExtKg>0?state.fuelExtKg:0;
-  if(has(int)&&int>1.5&&int<=capKg*1.15){
+  // Some modules (A-10C II) report internal fuel as a fraction of full instead of kilograms.
+  const capKg=C.current().fuel*KG,raw=state.fuelIntKg,fraction=has(raw)&&raw>0&&raw<=1.5,int=fraction?raw*capKg:raw;
+  let ext=has(state.fuelExtKg)&&state.fuelExtKg>0?state.fuelExtKg:0;
+  if(fraction&&ext&&ext<=1.5){ext=0;missing.push("external tank fuel (unknown unit for this module)")}
+  if(has(int)&&int>0&&int<=capKg*1.15){
     put("to-fuel",weight(int));for(const f of["l-fuel","b-now","f-now"])put(f,weight(int+ext));filled.push("fuel");
   }else missing.push("fuel");
 
@@ -97,7 +100,7 @@ window.navlinkFill=function(state,wp,onlyLeg){
     for(const f of["d-gs","t-gs","f-gs"])put(f,gs);
     if(has(state.iasMs))put("s-ias",state.iasMs*KT);
     if(has(state.tasMs))put("r-tas",state.tasMs*KT);
-    if(state.flowKgS>0)put("f-ff",weight(state.flowKgS*3600));else missing.push("fuel flow");
+    if(!fraction&&state.flowKgS>0.001)put("f-ff",weight(state.flowKgS*3600));else missing.push("fuel flow (planning value kept)");
     filled.push("speed");
   }else missing.push("speed and fuel flow (not airborne: planning values kept)");
 
