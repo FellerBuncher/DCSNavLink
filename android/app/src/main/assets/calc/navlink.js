@@ -16,12 +16,30 @@ const TYPES={
  "La-7":"la7","AH-64D_BLK_II":"ah64","UH-1H":"uh1","OH58D":"oh58","CH-47Fbl1":"ch47","Ka-50":"ka50","Ka-50_3":"ka50","Mi-8MT":"mi8",
  "Mi-24P":"mi24","SA342M":"sa342","SA342L":"sa342","SA342Mistral":"sa342","SA342Minigun":"sa342"};
 
-let lastType=null,lastWeather=null;
+let lastWeather=null;
 const set=(id,v)=>{const e=document.getElementById(id);if(e&&typeof v=="number"&&isFinite(v))e.value=Math.round(v)};
+
+// While DCS reports an aircraft the calculator knows, that is the aircraft: the pull-down is replaced by its name.
+// Without one (not connected, not in a cockpit, unknown module) the pull-down is there for planning by hand.
+function lock(id){
+  const sel=document.getElementById("ac");
+  let name=document.getElementById("ac-dcs");
+  if(!name){name=document.createElement("div");name.id="ac-dcs";
+    name.style.cssText="flex:1;font-weight:650;font-size:18px;min-height:46px;display:flex;align-items:center;gap:8px;flex-wrap:wrap";
+    sel.parentNode.insertBefore(name,sel)}
+  if(id){
+    if(sel.value!==id)window.dcsCalc.select(id); // only on a change: selecting resets the aircraft's fields
+    name.innerHTML="";name.append(sel.options[sel.selectedIndex].text);
+    const tag=document.createElement("span");tag.className="lbl";tag.textContent="from DCS";name.append(tag);
+  }
+  sel.hidden=!!id;name.style.display=id?"flex":"none";
+}
 
 window.navlink=function(info){
   let changed=false;
-  if(info.type&&info.type!==lastType){lastType=info.type;const id=TYPES[info.type];if(id){window.dcsCalc.select(id);changed=true}}
+  const flown=info.type?TYPES[info.type]:undefined;
+  if(flown&&document.getElementById("ac").value!==flown)changed=true;
+  lock(flown);
   const weather=JSON.stringify([info.wind||null,info.qnhHpa??null]);
   if(weather!==lastWeather){lastWeather=weather;
     if(info.wind){for(const id of["w-wd","r-wd"])set(id,info.wind.fromDeg);for(const id of["w-ws","r-ws"])set(id,info.wind.kts)}
@@ -50,8 +68,7 @@ window.navlinkFill=function(state,wp,onlyLeg){
   if(!id)return "The calculator has no data for "+state.type+".";
   const wind=has(state.windN)&&has(state.windE);
   if(!onlyLeg){
-  lastType=state.type; // so the automatic selection does not reset what is filled in here
-  if(document.getElementById("ac").value!==id)C.select(id);
+  lock(id);
   filled.push("aircraft");
   const weight=kg=>C.unit()=="kg"?kg:kg/KG;
 
