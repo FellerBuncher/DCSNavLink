@@ -1,6 +1,8 @@
 using System.Drawing.Drawing2D;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using DCSNavLink.Core.Install;
+using DCSNavLink.Core.Update;
 
 namespace DCSNavLink.Server;
 
@@ -41,6 +43,7 @@ public sealed class TrayApp : ApplicationContext
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_settings.DataDir) { UseShellExecute = true });
             }),
             new ToolStripMenuItem("Open log", null, (_, _) => OpenLog()),
+            new ToolStripMenuItem("Check for updates", null, (_, _) => _ = UpdateAsync(manual: true)),
             _autostartItem,
             new ToolStripSeparator(),
             new ToolStripMenuItem("Exit", null, (_, _) => ExitThread()),
@@ -54,6 +57,7 @@ public sealed class TrayApp : ApplicationContext
         _server.Start();
 
         _ = CheckHooksAtStartup(); // every start, so also right after an update
+        if (_settings.AutoUpdate) _ = UpdateAsync(manual: false);
         if (!_settings.HasPassword) ShowSettings();
 
         // cheap 5 s timer only to grey the icon out when DCS goes away
@@ -110,6 +114,59 @@ public sealed class TrayApp : ApplicationContext
             else if (report.Count > 0 && report.All(r => r.Contains("not installed")))
                 _icon.ShowBalloonTip(5000, "DCSNavLink", "DCS hook not installed yet. Right-click the tray icon > Install / update DCS hook.", ToolTipIcon.Info);
         }, null);
+    }
+
+    /// <summary>
+    /// Installs a newer GitHub release: download, verify the checksum, run Setup silently (it replaces and restarts
+    /// this app). Only for an installed copy, and never while DCS is running. The new start repairs the DCS hooks.
+    /// </summary>
+    async Task UpdateAsync(bool manual)
+    {
+        void Say(string text, ToolTipIcon kind = ToolTipIcon.Info) => _ui.Post(_ => _icon.ShowBalloonTip(8000, "DCSNavLink", text, kind), null);
+        try
+        {
+            string dir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+            if (!File.Exists(Path.Combine(dir, WindowsIntegration.MarkerFile)))
+            {
+                if (manual) Say("This copy was not installed with Setup, so it does not update itself.");
+                return;
+            }
+            string current = typeof(TrayApp).Assembly.GetName().Version!.ToString(3);
+            using var http = Releases.Client();
+            var release = await Releases.CheckAsync(http, current);
+            if (release == null)
+            {
+                if (manual) Say($"Version {current} is the latest.");
+                return;
+            }
+            if (System.Diagnostics.Process.GetProcessesByName("DCS").Length > 0)
+            {
+                Say($"Version {release.Version} is available. It is installed at the next start without DCS running.");
+                return;
+            }
+            if (!manual && _settings.UpdateTried == release.Version)
+            {
+                Say($"The update to {release.Version} did not complete. Use tray menu > Check for updates to try again.", ToolTipIcon.Warning);
+                return;
+            }
+            Log.Info($"Update {current} -> {release.Version}: downloading");
+            string setup = await Releases.DownloadAsync(http, release, Path.Combine(Path.GetTempPath(), "DCSNavLink-update"));
+            _settings.UpdateTried = release.Version;
+            _settings.Save();
+            // hooks are repaired by the new version itself, so profiles the user left out stay untouched
+            var start = new System.Diagnostics.ProcessStartInfo(setup) { UseShellExecute = false };
+            start.ArgumentList.Add("/S");
+            start.ArgumentList.Add("/NOHOOK");
+            start.ArgumentList.Add("/DIR=" + dir);
+            if (!IsAutostart()) start.ArgumentList.Add("/NOAUTOSTART");
+            Say($"Updating to {release.Version}...");
+            System.Diagnostics.Process.Start(start);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Update check failed: " + ex.Message);
+            if (manual) Say("Could not update: " + ex.Message, ToolTipIcon.Warning);
+        }
     }
 
     void CheckHooksInteractive()

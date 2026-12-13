@@ -24,7 +24,6 @@ public sealed class InstallOptions
         }
         catch { return Array.Empty<string>(); }
     }
-    public bool InstallRuntimeIfMissing { get; set; } = true;
     public bool StartMenuShortcut { get; set; } = true;
     public bool DesktopShortcut { get; set; }
     public bool Autostart { get; set; } = true;
@@ -33,12 +32,9 @@ public sealed class InstallOptions
     public bool Portable { get; set; }
 }
 
-/// <summary>Does the actual install. All steps are per-user; nothing needs admin except Microsoft's runtime installer.</summary>
+/// <summary>Does the actual install. All steps are per-user; nothing needs admin.</summary>
 public static class Installer
 {
-    public const int RuntimeMajor = 10;
-    const string RuntimeUrl = "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe";
-
     public static string Version =>
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 
@@ -50,15 +46,6 @@ public static class Installer
     public static async Task Run(InstallOptions o, Action<string> log, CancellationToken ct = default)
     {
         if (!HasPayload) throw new InvalidOperationException("This Setup was built without the app files (PayloadDir not set).");
-
-        // 1. runtime
-        if (!WindowsIntegration.DesktopRuntimeInstalled(RuntimeMajor))
-        {
-            if (!o.InstallRuntimeIfMissing)
-                throw new InvalidOperationException($".NET {RuntimeMajor} Desktop Runtime is missing. Re-run Setup and allow it to be installed, or get it from https://dotnet.microsoft.com/download.");
-            await InstallRuntime(log, ct);
-        }
-        else log($".NET {RuntimeMajor} Desktop Runtime: present");
 
         // 2. stop the running tray app, copy files
         log("Stopping running DCSNavLink (if any)…");
@@ -105,26 +92,5 @@ public static class Installer
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = o.InstallDir });
             log("DCSNavLink started — set the tablet password in the window that opens");
         }
-    }
-
-    static async Task InstallRuntime(Action<string> log, CancellationToken ct)
-    {
-        string file = Path.Combine(Path.GetTempPath(), "windowsdesktop-runtime-10-win-x64.exe");
-        log("Downloading .NET 10 Desktop Runtime from Microsoft (~60 MB)…");
-        using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
-        using (var resp = await http.GetAsync(RuntimeUrl, HttpCompletionOption.ResponseHeadersRead, ct))
-        {
-            resp.EnsureSuccessStatusCode();
-            await using var fs = File.Create(file);
-            await resp.Content.CopyToAsync(fs, ct);
-        }
-        log("Installing runtime (Windows will ask for permission)…");
-        var p = Process.Start(new ProcessStartInfo(file, "/install /quiet /norestart") { UseShellExecute = true, Verb = "runas" })!;
-        await p.WaitForExitAsync(ct);
-        try { File.Delete(file); } catch { }
-        // 3010 = success, reboot recommended
-        if (p.ExitCode != 0 && p.ExitCode != 3010) throw new InvalidOperationException($"Runtime installer failed (exit code {p.ExitCode}).");
-        if (!WindowsIntegration.DesktopRuntimeInstalled(RuntimeMajor)) throw new InvalidOperationException("Runtime still not found after installing.");
-        log(".NET 10 Desktop Runtime installed");
     }
 }

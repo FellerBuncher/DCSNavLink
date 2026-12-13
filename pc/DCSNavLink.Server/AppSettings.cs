@@ -24,6 +24,10 @@ public sealed class AppSettings
     public int CameraHz { get; set; } = 5;
     /// <summary>Version that ran last; a different value at start-up means the app was updated.</summary>
     public string? LastRunVersion { get; set; }
+    /// <summary>Install newer GitHub releases at start (when DCS is not running).</summary>
+    public bool AutoUpdate { get; set; } = true;
+    /// <summary>Last version an automatic update was started for, so a failing one is not repeated at every start.</summary>
+    public string? UpdateTried { get; set; }
     /// <summary>Only accept tablets from this PC (testing). Default false = listen on the LAN.</summary>
     public bool LoopbackOnly { get; set; }
 

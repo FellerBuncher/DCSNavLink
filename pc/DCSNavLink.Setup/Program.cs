@@ -7,7 +7,7 @@ namespace DCSNavLink.Setup;
 /// DCSNavLink-Setup.exe /S         silent install with defaults
 ///   /DIR="C:\path"   install folder (default %LOCALAPPDATA%\Programs\DCSNavLink)
 ///   /NOHOOK          don't touch DCS Saved Games
-///   /NOAUTOSTART /DESKTOP /NOLAUNCH /NORUNTIME
+///   /NOAUTOSTART /DESKTOP /NOLAUNCH
 ///   /PORTABLE        files + hook only (no shortcuts, registry, autostart, launch)
 /// Exit codes: 0 ok, 1 failed.
 /// </summary>
@@ -24,7 +24,6 @@ static class Program
         if (Has("/NOAUTOSTART")) o.Autostart = false;
         if (Has("/DESKTOP")) o.DesktopShortcut = true;
         if (Has("/NOLAUNCH")) o.LaunchAfter = false;
-        if (Has("/NORUNTIME")) o.InstallRuntimeIfMissing = false;
         if (Has("/PORTABLE")) { o.Portable = true; o.LaunchAfter = false; o.Autostart = false; }
 
         if (Has("/S"))

@@ -11,13 +11,16 @@ android {
         applicationId = "com.dcsnavlink.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+        resourceConfigurations += "en" // the app is English only; drops the libraries' translations
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // sign with the debug key so the APK installs directly; replace with your own keystore for distribution
             signingConfig = signingConfigs.getByName("debug")

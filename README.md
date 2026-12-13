@@ -11,9 +11,8 @@ Capture coordinates from the DCS **F10 map**, build **waypoints and flight plans
 
 No GitHub release has been published yet, so [build from source](#build-from-source) first: `DCSNavLink-Setup.exe` and `DCSNavLink.apk` land in `dist\`.
 
-1. **PC:** run **`DCSNavLink-Setup.exe`**. It installs for your Windows account only, so no admin rights are needed. It:
+1. **PC:** install Microsoft's [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64) if you don't have it, then run **`DCSNavLink-Setup.exe`**. It installs for your Windows account only, so no admin rights are needed. It:
    - installs to `%LOCALAPPDATA%\Programs\DCSNavLink`;
-   - downloads Microsoft's .NET 10 Desktop Runtime if it's missing (after a Windows permission prompt);
    - installs the DCS hook into every `Saved Games\DCS*` profile it finds (you can untick or add folders);
    - creates a Start Menu shortcut, can start with Windows, and adds an entry to **Settings → Apps** so you can uninstall from there.
 
@@ -28,6 +27,15 @@ No GitHub release has been published yet, so [build from source](#build-from-sou
    Silent install: `DCSNavLink-Setup.exe /S` (options: `/DIR="…"`, `/NOHOOK`, `/NOAUTOSTART`, `/DESKTOP`, `/NOLAUNCH`, `/PORTABLE`; log in `%TEMP%\DCSNavLink-Setup.log`). No installer wanted? Copy `dist\windows\` anywhere, run `DCSNavLink.exe`, and use tray menu → **Install / update DCS hook**.
 2. **Tablet:** install `DCSNavLink.apk` (Android 8+). You need to allow "install unknown apps". Open the app, tap **Search** or type the PC's IP (it's shown in the PC settings window), enter the password, then tap **Connect**.
 3. Start a mission. The tray icon goes **green** once DCS is running and a tablet is connected.
+
+## Updates
+
+Both apps check this repository's latest GitHub release when they start and install a newer one. A download is only used when its SHA-256 is listed in the release's `SHA256SUMS.txt`.
+
+- **PC:** installed copies only, and never while DCS is running. It updates silently and restarts the tray app; tray menu > **Check for updates** checks on demand. To switch it off, set `"AutoUpdate": false` in `%APPDATA%\DCSNavLink\settings.json`.
+- **Android:** the first update asks for permission to install apps from DCSNavLink and for your confirmation. Android 12 and later may apply later ones without asking. An APK signed with another key is refused.
+
+Releases are made with `tools\release.ps1`.
 
 ## Use
 
@@ -88,7 +96,7 @@ You can still capture and plan in every other aircraft. They just have no way to
   - Status goes out every 5 s when no tablet is connected and 1 Hz when one is.
   - Camera data (default 5 Hz, max 10) is produced **only while the Capture screen is open**.
   - Key entry is one cockpit click per frame, like TheWay and CoordinateConverter.
-- **PC app:** single 320 KB exe, below-normal priority, event-driven (no polling loops). Measured during the end-to-end test with a tablet connected: **~20 MB private memory, ~0.2 % CPU**.
+- **PC app:** single exe under 1 MB, below-normal priority, event-driven (no polling loops). Measured during the end-to-end test with a tablet connected: **~20 MB private memory, ~0.2 % CPU**.
 - **Kneeboard:** a second, GUI-side hook (`Scripts\Hooks\DCSNavLinkHook.lua`) only reacts to flight start, slot change and flight end, plus one clock comparison per frame. The mission file is read once per flight on the PC, not in DCS. Each image is sent once and then cached on the tablet by content hash. The PC re-reads images from disk on request instead of holding them in memory. Measured: private memory ~32 MB right after a kneeboard sync.
 - **Tablet:** the screen stays awake only on the Capture and Kneeboard screens.
 

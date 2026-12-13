@@ -54,6 +54,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val kneeboard = com.dcsnavlink.app.model.KneeboardStore(app)
 
     init {
+        // once per app start: install a newer GitHub release if there is one (silent when offline)
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val context = getApplication<Application>()
+            val current = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: return@launch
+            runCatching { com.dcsnavlink.app.update.Updater.updateIfNewer(context, current) }
+                .onSuccess { if (it != null) toast.tryEmit("Updating to version $it") }
+                .onFailure { android.util.Log.w("DCSNavLink", "update check failed: ${it.message}") }
+        }
         // kneeboard: manifest -> save + fetch missing images; chunks -> store. Runs on the link's IO thread.
         link.kneeboardHandler = { o ->
             when (o.optString("t")) {
