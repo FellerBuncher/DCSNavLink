@@ -8,7 +8,7 @@ Set-Location $root
 $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
 if (-not $gh) { $gh = "$env:ProgramFiles\GitHub CLI\gh.exe" }
 $version = ([xml](Get-Content pc\DCSNavLink.Server\DCSNavLink.Server.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
-if (-not (Select-String android\app\build.gradle.kts -SimpleMatch "versionName = `"$version`"")) { throw "Android versionName is not $version" }
+if (-not (Select-String -Path android\app\build.gradle.kts -SimpleMatch -Pattern "versionName = `"$version`"")) { throw "Android versionName is not $version" }
 if (git status --porcelain) { throw 'Commit your changes first' }
 git fetch -q origin
 if ((git rev-parse HEAD) -ne (git rev-parse origin/main)) { throw 'HEAD must be the pushed main branch' }
