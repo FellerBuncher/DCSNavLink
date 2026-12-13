@@ -8,7 +8,6 @@ public sealed class SetupForm : Form
     readonly InstallOptions _o;
     readonly TextBox _dir = new() { Width = 380 };
     readonly CheckedListBox _profiles = new() { Width = 470, Height = 90, CheckOnClick = true };
-    readonly CheckBox _runtime = new() { AutoSize = true, Checked = true };
     readonly CheckBox _start = new() { Text = "Start Menu shortcut", AutoSize = true, Checked = true };
     readonly CheckBox _desktop = new() { Text = "Desktop shortcut", AutoSize = true };
     readonly CheckBox _auto = new() { Text = "Start with Windows (runs quietly in the tray)", AutoSize = true, Checked = true };
@@ -64,15 +63,6 @@ public sealed class SetupForm : Form
         dirRow.Controls.AddRange(new Control[] { _dir, browse });
         col.Controls.Add(dirRow);
 
-        bool hasRuntime = WindowsIntegration.DesktopRuntimeInstalled(Installer.RuntimeMajor);
-        col.Controls.Add(L(".NET runtime", true));
-        if (hasRuntime) col.Controls.Add(L($"✓ .NET {Installer.RuntimeMajor} Desktop Runtime is installed."));
-        else
-        {
-            _runtime.Text = $"Download and install the .NET {Installer.RuntimeMajor} Desktop Runtime from Microsoft (required, ~60 MB)";
-            col.Controls.Add(_runtime);
-        }
-
         col.Controls.Add(L("DCS hook", true));
         col.Controls.Add(L("Export.lua is EDITED, not replaced: one line is appended at the end and all existing lines " +
                            "(SRS, Tacview, DCS-BIOS, …) stay as they are. A copy is saved as Export.lua.dcsnavlink.bak. " +
@@ -106,7 +96,6 @@ public sealed class SetupForm : Form
     {
         _o.InstallDir = _dir.Text.Trim();
         _o.DcsProfiles = _profiles.CheckedItems.Cast<string>().ToList();
-        _o.InstallRuntimeIfMissing = _runtime.Checked;
         _o.StartMenuShortcut = _start.Checked;
         _o.DesktopShortcut = _desktop.Checked;
         _o.Autostart = _auto.Checked;
